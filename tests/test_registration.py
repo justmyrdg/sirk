@@ -170,3 +170,14 @@ class RegisterPageTests(RegisterApiTests):
                 json={"email": "admin@example.com", "password": "test-password-123",
                       "faceImage": FACE_IMAGE})
         self.assertEqual(response.status_code, 200)
+
+
+class IdDocumentLoadingTests(RegisterApiTests):
+    def test_loading_an_admin_does_not_load_the_id_photo(self):
+        from sqlalchemy import inspect
+        self.assertEqual(self.register().status_code, 200)
+        with self.app.app_context():
+            admin_id = db.session.scalar(select(Admin.id))
+            db.session.expunge_all()
+            admin = db.session.get(Admin, admin_id)
+            self.assertIn("id_document", inspect(admin).unloaded)
