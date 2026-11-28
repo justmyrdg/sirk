@@ -64,7 +64,7 @@ def settings_from_environment():
     return {
         "SESSION_COOKIE_HTTPONLY": True,
         "SESSION_COOKIE_SAMESITE": "Lax",
-        "MAX_CONTENT_LENGTH": 1_000_000,
+        "MAX_CONTENT_LENGTH": 2_000_000,  # ID photo + face capture
         "FACE_SERVICE_URL": os.environ.get(
             "FIPCONNECT_FACE_SERVICE_URL", "http://127.0.0.1:5018"
         ),

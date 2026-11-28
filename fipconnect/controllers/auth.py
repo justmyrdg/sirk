@@ -104,6 +104,70 @@ def setup_admin():
     return jsonify({"ok": True, "csrfToken": sign_in(admin)})
 
 
+# ---- Open registration: valid ID + a live face that matches it ----------------
+
+ID_REQUIRED = "Upload a photo of your valid ID."
+ID_MISMATCH = (
+    "Your face doesn't match the photo on the ID. "
+    "Try again in good light, or upload a clearer ID."
+)
+ACCOUNT_EXISTS = "An account with this email already exists."
+
+
+def extract_id_embedding(id_image):
+    """Return (embedding, None) or (None, error_response) for the ID photo."""
+    try:
+        embedding = face.extract_id_face_embedding(
+            id_image,
+            current_app.config["FACE_SERVICE_URL"],
+            face.face_service_token(current_app.secret_key),
+        )
+    except ValueError as error:
+        message = str(error)
+        return None, api_error(message if "ID" in message else f"ID photo: {message}", 400)
+    except RuntimeError as error:
+        return None, api_error(str(error), 503)
+    return embedding, None
+
+
+@bp.post("/api/register")
+@admin_host_only
+def register():
+    csrf_failure = require_csrf()
+    if csrf_failure:
+        return csrf_failure
+    payload = request.get_json(silent=True) or {}
+    email, password = read_account(payload)
+    if email is None:
+        return api_error(INVALID_ACCOUNT)
+    id_image = payload.get("idImage")
+    if not isinstance(id_image, str) or not id_image:
+        return api_error(ID_REQUIRED)
+    if email_taken(email):
+        return api_error(ACCOUNT_EXISTS, 409)
+    # End the read transaction before the (slow) face service calls.
+    db.session.rollback()
+    id_embedding, error = extract_id_embedding(id_image)
+    if error:
+        return error
+    embedding, error = extract_embedding(payload.get("faceImage"))
+    if error:
+        return error
+    if not face.faces_match(id_embedding, embedding):
+        return api_error(ID_MISMATCH)
+    if email_taken(email):
+        return api_error(ACCOUNT_EXISTS, 409)
+    admin = new_admin(email, password, embedding, id_image=id_image)
+    db.session.add(admin)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        # Someone registered the same email while the face scan was running.
+        db.session.rollback()
+        return api_error(ACCOUNT_EXISTS, 409)
+    return jsonify({"ok": True, "csrfToken": sign_in(admin)})
+
+
 @bp.post("/api/register-admin")
 @admin_required
 def register_admin():

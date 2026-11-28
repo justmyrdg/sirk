@@ -30,3 +30,103 @@ class IdFaceHelperTests(unittest.TestCase):
                 patch.object(face, "call_face_service", return_value={"embedding": [1] * 5}):
             with self.assertRaises(RuntimeError):
                 face.extract_id_face_embedding("img", "http://x", "t")
+
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+
+from fipconnect.extensions import db
+from fipconnect.models import Admin
+from tests.base import DatabaseTestCase
+
+ID_IMAGE = "aWQtcGhvdG8="
+FACE_IMAGE = "ZmFjZS1waG90bw=="
+
+
+class RegisterApiTests(DatabaseTestCase):
+    def setUp(self):
+        super().setUp()
+        self.app = self.make_app()
+        self.client = self.app.test_client()
+
+    def csrf(self):
+        return self.client.get("/api/admin/bootstrap", base_url=ADMIN).get_json()["csrfToken"]
+
+    def register(self, email="new@example.com", id_vec=None, live_vec=None, body=None,
+                 id_error=None, base_url=ADMIN, csrf=None):
+        payload = body if body is not None else {
+            "email": email, "password": "test-password-123",
+            "idImage": ID_IMAGE, "faceImage": FACE_IMAGE}
+        id_mock = {"side_effect": id_error} if id_error else {"return_value": id_vec or [0.1] * 128}
+        with patch.object(face, "extract_id_face_embedding", **id_mock) as id_extract, \
+                patch.object(face, "extract_face_embedding", return_value=live_vec or [0.1] * 128) as live:
+            token = csrf if csrf is not None else (self.csrf() if base_url == ADMIN else "")
+            response = self.client.post("/api/register", base_url=base_url,
+                                        headers={"X-CSRF-Token": token}, json=payload)
+        self.id_extract, self.live_extract = id_extract, live
+        return response
+
+    def count(self):
+        with self.app.app_context():
+            return db.session.scalar(select(func.count()).select_from(Admin))
+
+    def test_register_creates_signed_in_admin_with_encrypted_id(self):
+        response = self.register()
+        self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
+        self.assertTrue(response.get_json()["ok"])
+        self.assertEqual(self.client.get("/", base_url=ADMIN).status_code, 200)
+        with self.app.app_context():
+            row = db.session.scalar(select(Admin).where(Admin.email == "new@example.com"))
+            self.assertEqual(face.decrypt_face_embedding(self.app.secret_key, row.face_embedding), [0.1] * 128)
+            self.assertEqual(face.decrypt_id_document(self.app.secret_key, row.id_document), ID_IMAGE)
+            self.assertIsNotNone(row.id_uploaded_at)
+
+    def test_register_works_when_admins_already_exist(self):
+        self.assertEqual(self.register("one@example.com").status_code, 200)
+        self.client.post("/logout", base_url=ADMIN)
+        self.assertEqual(self.register("two@example.com").status_code, 200)
+        self.assertEqual(self.count(), 2)
+
+    def test_face_not_matching_id_is_refused(self):
+        response = self.register(id_vec=[0.0] * 128, live_vec=[0.1] * 128)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("doesn't match", response.get_json()["error"])
+        self.assertEqual(self.count(), 0)
+
+    def test_missing_id_is_refused_before_face_service(self):
+        response = self.register(body={"email": "new@example.com", "password": "test-password-123",
+                                       "faceImage": FACE_IMAGE})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("valid ID", response.get_json()["error"])
+        self.id_extract.assert_not_called()
+        self.live_extract.assert_not_called()
+
+    def test_no_face_on_id_is_refused(self):
+        response = self.register(id_error=ValueError("No face found on the ID. Upload a clearer photo."))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("No face found on the ID", response.get_json()["error"])
+        self.assertEqual(self.count(), 0)
+
+    def test_duplicate_email_409(self):
+        self.assertEqual(self.register().status_code, 200)
+        self.client.post("/logout", base_url=ADMIN)
+        self.assertEqual(self.register().status_code, 409)
+
+    def test_duplicate_during_scan_409(self):
+        with patch.object(db.session, "commit", side_effect=IntegrityError("x", {}, Exception())):
+            response = self.register()
+        self.assertEqual(response.status_code, 409)
+        self.assertNotEqual(self.client.get("/", base_url=ADMIN).status_code, 200)
+
+    def test_bad_csrf_refused(self):
+        response = self.register(csrf="wrong")
+        self.assertEqual(response.status_code, 400)  # the project's require_csrf status
+        self.assertEqual(self.count(), 0)
+
+    def test_large_body_not_413(self):
+        body = {"email": "new@example.com", "password": "test-password-123",
+                "idImage": "A" * 1_200_000, "faceImage": FACE_IMAGE}
+        self.assertNotEqual(self.register(body=body).status_code, 413)
+
+    def test_register_client_host_404(self):
+        self.assertEqual(self.register(base_url="http://localhost").status_code, 404)
