@@ -23,6 +23,9 @@ class Admin(db.Model):
     step_up_failures = db.Column(db.Integer, nullable=False, default=0, server_default="0")
     step_up_locked_until = db.Column(db.DateTime(timezone=True))
     face_reset_until = db.Column(db.DateTime(timezone=True))
+    # The ID photo given at registration, encrypted (services/face.py).
+    id_document = db.Column(db.Text)
+    id_uploaded_at = db.Column(db.DateTime(timezone=True))
 
     def to_dict(self):
         return {"username": self.email}

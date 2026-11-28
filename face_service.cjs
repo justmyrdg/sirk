@@ -136,6 +136,29 @@ async function extractEmbedding(encodedImage) {
   return descriptor;
 }
 
+async function extractIdEmbedding(encodedImage) {
+  const image = await decodeImage(encodedImage);
+  const faces = await faceapi
+    .detectAllFaces(image, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
+    .withFaceLandmarks()
+    .withFaceDescriptors();
+  if (!faces.length) {
+    throw Object.assign(
+      new Error("No face found on the ID. Upload a clearer, well-lit photo of the ID."),
+      { status: 400 }
+    );
+  }
+  // IDs often carry a small second "ghost" photo: use the largest face.
+  const largest = faces.reduce((best, candidate) => (
+    candidate.detection.box.area > best.detection.box.area ? candidate : best
+  ));
+  const descriptor = Array.from(largest.descriptor);
+  if (descriptor.length !== 128 || !descriptor.every(Number.isFinite)) {
+    throw new Error("Could not create a valid JavaScript face template.");
+  }
+  return descriptor;
+}
+
 async function handle(request, response) {
   if (!authorized(request)) {
     sendJson(response, 401, { error: "Unauthorized." });
@@ -145,12 +168,16 @@ async function handle(request, response) {
     sendJson(response, 200, { ready: true });
     return;
   }
-  if (request.method !== "POST" || !["/extract", "/verify", "/match"].includes(request.url)) {
+  if (request.method !== "POST" || !["/extract", "/extract-id", "/verify", "/match"].includes(request.url)) {
     sendJson(response, 404, { error: "Not found." });
     return;
   }
   try {
     const payload = await readJson(request);
+    if (request.url === "/extract-id") {
+      sendJson(response, 200, { embedding: await extractIdEmbedding(payload.image) });
+      return;
+    }
     const embedding = await extractEmbedding(payload.image);
     if (request.url === "/extract") {
       sendJson(response, 200, { embedding });

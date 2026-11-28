@@ -28,6 +28,7 @@ from fipconnect.config import ROOT
 
 LOGGER = logging.getLogger(__name__)
 FACE_MODEL = "vladmandic-face-api-128"
+FACE_MATCH_THRESHOLD = 0.6  # same as face_service.cjs
 FACE_SERVICE_LOCK = threading.Lock()
 FACE_SERVICE_PROCESS = None
 LEGACY_FACE_SERVICE_ERRORS = {
@@ -234,6 +235,30 @@ def extract_face_embedding(encoded_image, service_url, token):
     return embedding
 
 
+def _valid_embedding(value):
+    return (
+        isinstance(value, list)
+        and len(value) == 128
+        and all(
+            isinstance(item, (int, float)) and not isinstance(item, bool) and math.isfinite(item)
+            for item in value
+        )
+    )
+
+
+def extract_id_face_embedding(encoded_image, service_url, token):
+    """Descriptor of the largest face on an ID photo (IDs may show a small second photo)."""
+    validate_face_image(encoded_image)
+    embedding = call_face_service("extract-id", {"image": encoded_image}, service_url, token).get("embedding")
+    if not _valid_embedding(embedding):
+        raise RuntimeError("Could not create a valid face template from the ID.")
+    return embedding
+
+
+def faces_match(first, second):
+    return math.dist(first, second) <= FACE_MATCH_THRESHOLD
+
+
 def verify_face_embedding(encoded_image, embedding, service_url, token):
     validate_face_image(encoded_image)
     if (
@@ -322,3 +347,22 @@ def decrypt_face_embedding(secret_key, encrypted_embedding):
     ):
         raise RuntimeError("The saved face template is invalid.")
     return embedding
+
+
+def id_document_cipher(secret_key):
+    secret_bytes = secret_key.encode("utf-8") if isinstance(secret_key, str) else secret_key
+    derived_key = HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=b"FIPConnect face template encryption v1",
+        info=b"admin id document",
+    ).derive(secret_bytes)
+    return Fernet(base64.urlsafe_b64encode(derived_key))
+
+
+def encrypt_id_document(secret_key, encoded_image):
+    return id_document_cipher(secret_key).encrypt(encoded_image.encode("ascii")).decode("ascii")
+
+
+def decrypt_id_document(secret_key, token):
+    return id_document_cipher(secret_key).decrypt(token.encode("ascii")).decode("ascii")
