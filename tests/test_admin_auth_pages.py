@@ -57,22 +57,16 @@ class AdminAuthPageTests(DatabaseTestCase):
         token = self.token("/admins/new") or self.token()
         return self.post("/logout", data={"csrf_token": token})
 
-    def test_login_page_redirects_to_setup_when_no_admins(self):
+    def test_login_page_redirects_to_register_when_no_admins(self):
         response = self.get("/login")
         self.assertIn(response.status_code, (302, 303))
-        self.assertTrue(response.headers["Location"].endswith("/setup"))
+        self.assertTrue(response.headers["Location"].endswith("/register"))
 
-    def test_setup_page_and_setup_off_page(self):
-        html = self.get("/setup").get_data(as_text=True)
-        self.assertIn('data-flow="setup"', html)
-        off = self.make_app(ALLOW_SETUP=False).test_client()
-        self.assertIn("FIP_ALLOW_SETUP=true", off.get("/setup", base_url=ADMIN).get_data(as_text=True))
-
-    def test_setup_redirects_to_login_once_an_admin_exists(self):
+    def test_setup_redirects_to_register_once_an_admin_exists(self):
         self.create_first_admin()
         response = self.get("/setup")
         self.assertIn(response.status_code, (302, 303))
-        self.assertTrue(response.headers["Location"].endswith("/login"))
+        self.assertTrue(response.headers["Location"].endswith("/register"))
 
     def test_password_login_and_logout_round_trip(self):
         self.create_first_admin()
@@ -107,7 +101,7 @@ class AdminAuthPageTests(DatabaseTestCase):
                 self.assertEqual(self.client.get(path).status_code, 404)
 
     def test_camera_pages_have_flow_and_csrf_meta(self):
-        self.assertIn('data-flow="setup"', self.get("/setup").get_data(as_text=True))
+        self.assertIn('data-flow="signup"', self.get("/register").get_data(as_text=True))
         self.create_first_admin()
         self.assertNotIn('data-flow="login"', self.get("/login").get_data(as_text=True))
         self.login(finish=False)
@@ -130,7 +124,7 @@ class AdminAuthPageTests(DatabaseTestCase):
         self.assertIn("/api/register-admin", script)
 
     def test_camera_panel_lets_you_choose_a_camera(self):
-        html = self.get("/setup").get_data(as_text=True)
+        html = self.get("/register").get_data(as_text=True)
         self.assertRegex(html, r'<label for="face-camera-select">Camera</label>')
         self.assertRegex(html, r'<select id="face-camera-select"[^>]*>')
         self.assertRegex(html, r'data-camera-choice[^>]*hidden')  # only shown with 2+ cameras
@@ -157,7 +151,7 @@ class AdminAuthPageTests(DatabaseTestCase):
         self.assertRegex(script, r"await openAnyCamera\(\);\s*await listCameras\(\);\s*rememberOpenCamera\(\);")
 
     def test_camera_preview_is_a_face_shaped_frame(self):
-        html = self.get("/setup").get_data(as_text=True)
+        html = self.get("/register").get_data(as_text=True)
         self.assertRegex(html, r'<div class="face-frame"[^>]*>\s*<video id="face-video"')
         css = (ROOT / "static" / "css" / "styles.css").read_text(encoding="utf-8")
         frame = re.search(r"\.face-frame \{([^}]*)\}", css)

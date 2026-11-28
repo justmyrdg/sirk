@@ -130,3 +130,43 @@ class RegisterApiTests(DatabaseTestCase):
 
     def test_register_client_host_404(self):
         self.assertEqual(self.register(base_url="http://localhost").status_code, 404)
+
+
+class RegisterPageTests(RegisterApiTests):
+    def page(self, path):
+        return self.client.get(path, base_url=ADMIN)
+
+    def test_register_page_has_form_and_id_field(self):
+        html = self.page("/register").get_data(as_text=True)
+        self.assertIn('data-flow="signup"', html)
+        self.assertIn('name="id_image"', html)
+        self.assertIn("face-capture", html)
+
+    def test_register_redirects_when_signed_in(self):
+        self.assertEqual(self.register().status_code, 200)
+        response = self.page("/register")
+        self.assertEqual(response.status_code, 303)
+        self.assertTrue(response.headers["Location"].endswith("/"))
+
+    def test_setup_redirects_to_register(self):
+        response = self.page("/setup")
+        self.assertEqual(response.status_code, 303)
+        self.assertTrue(response.headers["Location"].endswith("/register"))
+
+    def test_login_with_no_admins_redirects_to_register(self):
+        response = self.page("/login")
+        self.assertEqual(response.status_code, 303)
+        self.assertTrue(response.headers["Location"].endswith("/register"))
+
+    def test_login_page_links_to_register(self):
+        self.assertEqual(self.register().status_code, 200)
+        self.client.post("/logout", base_url=ADMIN)
+        self.assertIn('href="/register"', self.page("/login").get_data(as_text=True))
+
+    def test_setup_admin_api_works_without_switch(self):
+        with patch.object(face, "extract_face_embedding", return_value=[0.1] * 128):
+            response = self.client.post(
+                "/api/setup-admin", base_url=ADMIN, headers={"X-CSRF-Token": self.csrf()},
+                json={"email": "admin@example.com", "password": "test-password-123",
+                      "faceImage": FACE_IMAGE})
+        self.assertEqual(response.status_code, 200)

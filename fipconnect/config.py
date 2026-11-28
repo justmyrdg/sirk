@@ -70,8 +70,6 @@ def settings_from_environment():
         ),
         "ADMIN_HOST": os.environ.get("FIP_ADMIN_HOST", "admin.localhost"),
         "CLIENT_URL": os.environ.get("FIP_CLIENT_URL", "http://localhost:5000"),
-        "ALLOW_SETUP": os.environ.get("FIP_ALLOW_SETUP", "").strip().lower()
-        in {"1", "true", "yes", "on"},
         "MIN_LEAD_DAYS": _int_env("FIP_MIN_LEAD_DAYS", 7),
         "SQLALCHEMY_ENGINE_OPTIONS": {
             "pool_pre_ping": True,

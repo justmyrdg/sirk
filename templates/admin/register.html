@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+{% from "partials/account_fields.html" import account_fields %}
+{% block page_title %}Register{% endblock %}
+{% block admin_main %}
+<main class="auth-wrap">
+  <section class="auth-card">
+    <span class="eyebrow">FIP team access</span>
+    <h1>Create your admin account.</h1>
+    <p>Enter your email and password and upload a photo of a valid ID that shows your face. The camera then scans your face, and it must match the photo on the ID.</p>
+    <form data-flow="signup" data-next="/">
+      {{ account_fields("register") }}
+      <div class="field"><label for="register-id">Valid ID (photo with your face)</label><input id="register-id" name="id_image" type="file" accept="image/jpeg,image/png" required></div>
+      <button class="button">Continue and scan face</button>
+    </form>
+    {% include "partials/face_camera.html" %}
+    <p>Already have an account? <a href="/login">Sign in</a></p>
+  </section>
+</main>
+{% endblock %}

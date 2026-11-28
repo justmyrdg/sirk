@@ -66,7 +66,6 @@ def admin_bootstrap():
         {
             "adminConfigured": admin_count() > 0,
             "isAdmin": current_admin() is not None,
-            "setupAllowed": bool(current_app.config["ALLOW_SETUP"]),
             "csrfToken": csrf_token(),
         }
     )
@@ -84,11 +83,6 @@ def setup_admin():
         return api_error(INVALID_ACCOUNT)
     if admin_count() > 0:
         return api_error(SETUP_DONE, 409)
-    if not current_app.config["ALLOW_SETUP"]:
-        return api_error(
-            "First-time setup is turned off. Set FIP_ALLOW_SETUP=true in .env, restart the app, and try again.",
-            403,
-        )
     # End the read transaction before the (slow) face service call.
     db.session.rollback()
     embedding, error = extract_embedding(payload.get("faceImage"))

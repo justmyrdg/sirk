@@ -447,48 +447,6 @@ class FIPConnectAppTests(DatabaseTestCase):
     def test_env_file_loader_ignores_missing_file(self):
         load_env_file(Path(self.temp_dir.name) / "missing.env")
 
-    def setup_disabled_admin(self):
-        app = self.make_app(SECRET_KEY="k", ALLOW_SETUP=False)
-        admin = AdminClient(app.test_client())
-        csrf = admin.get("/api/admin/bootstrap").get_json()["csrfToken"]
-        return admin, csrf
-
-    def test_first_time_setup_is_refused_when_switch_is_off(self):
-        admin, csrf = self.setup_disabled_admin()
-        with patch.object(face, "extract_face_embedding") as extract:
-            response = admin.post(
-                "/api/setup-admin",
-                headers={"X-CSRF-Token": csrf},
-                json={
-                    "email": "admin@example.com",
-                    "password": "test-password-123",
-                    "faceImage": "ZmFrZS1pbWFnZQ==",
-                },
-            )
-        self.assertEqual(response.status_code, 403)
-        self.assertIn("FIP_ALLOW_SETUP", response.get_json()["error"])
-        extract.assert_not_called()
-        self.assertFalse(
-            admin.get("/api/admin/bootstrap").get_json()["adminConfigured"]
-        )
-
-    def test_admin_bootstrap_reports_setup_switch(self):
-        admin, _ = self.setup_disabled_admin()
-        self.assertFalse(admin.get("/api/admin/bootstrap").get_json()["setupAllowed"])
-        self.assertTrue(self.admin.get("/api/admin/bootstrap").get_json()["setupAllowed"])
-
-    def test_setup_switch_reads_env_values(self):
-        for value, expected in [("true", True), ("1", True), ("YES", True),
-                                ("false", False), ("", False), ("nope", False)]:
-            with self.subTest(value=value):
-                with patch.dict(os.environ, {"FIP_ALLOW_SETUP": value}):
-                    app = self.make_app(SECRET_KEY="k")
-                self.assertIs(app.config["ALLOW_SETUP"], expected)
-        with patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("FIP_ALLOW_SETUP", None)
-            app = self.make_app(SECRET_KEY="k")
-        self.assertFalse(app.config["ALLOW_SETUP"])
-
     def test_database_unavailable_returns_json_500(self):
         app = self.make_app(
             SQLALCHEMY_DATABASE_URI="postgresql+psycopg://postgres:x@127.0.0.1:1/none",

@@ -12,6 +12,7 @@
   // fields are sent with the photo, or a <button> (login, reenroll).
   const endpoints = {
     setup: "/api/setup-admin",
+    signup: "/api/register",
     register: "/api/register-admin",
     login: "/api/login/face",
     reenroll: "/api/admin/face",
@@ -232,6 +233,37 @@
     return dataUrl.split(",", 2)[1];
   }
 
+  // The ID photo is shrunk (longest side 1280px, JPEG) so phone photos fit.
+  async function readIdPhoto(file) {
+    if (!file) throw new Error("Choose a photo of your valid ID.");
+    const unreadable = "That file couldn't be read as a photo. Use a JPEG or PNG.";
+    const url = URL.createObjectURL(file);
+    try {
+      const image = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error(unreadable));
+        img.src = url;
+      });
+      const scale = Math.min(1, 1280 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(image.naturalWidth * scale);
+      canvas.height = Math.round(image.naturalHeight * scale);
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      if (!blob) throw new Error(unreadable);
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error(unreadable));
+        reader.readAsDataURL(blob);
+      });
+      return dataUrl.split(",", 2)[1];
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   async function send(faceImage) {
     let response;
     try {
@@ -257,6 +289,15 @@
         return;
       }
       account = { email: fields.email.trim().toLowerCase(), password: fields.password };
+      const idInput = trigger.querySelector('input[name="id_image"]');
+      if (idInput) {
+        try {
+          account.idImage = await readIdPhoto(idInput.files[0]);
+        } catch (error) {
+          showError(error.message);
+          return;
+        }
+      }
     }
     try {
       await startCamera();

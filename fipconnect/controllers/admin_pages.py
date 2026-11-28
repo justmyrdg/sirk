@@ -34,7 +34,7 @@ def admin_page(template, status=200, **context):
 @admin_page_host
 def login():
     if admin_count() == 0:
-        return redirect("/setup", code=303)
+        return redirect("/register", code=303)
     if current_admin() is not None:
         return redirect("/", code=303)
     # Back at the password ("Start over"): drop any half-finished sign-in.
@@ -85,11 +85,16 @@ def logout():
 @bp.get("/setup")
 @admin_page_host
 def setup():
-    if admin_count() > 0:
-        return redirect("/login", code=303)
-    if not current_app.config["ALLOW_SETUP"]:
-        return admin_page("admin/setup_off.html")
-    return admin_page("admin/setup.html")
+    # First-time setup is now ordinary registration.
+    return redirect("/register", code=303)
+
+
+@bp.get("/register")
+@admin_page_host
+def register():
+    if current_admin() is not None:
+        return redirect("/", code=303)
+    return admin_page("admin/register.html")
 
 
 # ---- Account pages (camera) -------------------------------------------------
