@@ -9,6 +9,7 @@ class Admin(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(254), nullable=False, unique=True)
     password_hash = db.Column(db.Text, nullable=False)
+    phone = db.Column(db.String(20))  # E.164; set at registration
     face_embedding = db.Column(db.Text)
     face_model = db.Column(db.String(64))
     created_at = db.Column(

@@ -8,7 +8,7 @@ from werkzeug.security import check_password_hash
 from fipconnect.extensions import db
 from fipconnect.models import Admin
 from fipconnect.services import face, step_up
-from fipconnect.services.accounts import admin_count, email_taken, new_admin
+from fipconnect.services.accounts import admin_count, email_taken, new_admin, valid_account
 from fipconnect.services.availability import lock_setup
 from fipconnect.services.security import (
     admin_host_only,
@@ -21,7 +21,6 @@ from fipconnect.services.security import (
     pending_admin,
     require_csrf,
     sign_in,
-    valid_admin_email,
 )
 
 bp = Blueprint("auth", __name__)
@@ -37,11 +36,7 @@ RESET_NEEDS_OPERATOR = (
 
 
 def read_account(payload):
-    email = payload.get("email", "")
-    password = payload.get("password", "")
-    if not valid_admin_email(email) or not isinstance(password, str) or len(password) < 8:
-        return None, None
-    return email.strip().lower(), password
+    return valid_account(payload.get("email", ""), payload.get("password", "")) or (None, None)
 
 
 def extract_embedding(face_image):

@@ -9,6 +9,15 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from fipconnect.extensions import db
 from fipconnect.models import Admin
 from fipconnect.services import face
+from fipconnect.services.security import valid_admin_email
+
+
+def valid_account(email, password):
+    """(normalised email, password), or None unless the email is valid and the
+    password has at least 8 characters."""
+    if not valid_admin_email(email) or not isinstance(password, str) or len(password) < 8:
+        return None
+    return email.strip().lower(), password
 
 
 def admin_count():
