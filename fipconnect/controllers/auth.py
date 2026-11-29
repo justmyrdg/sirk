@@ -7,7 +7,7 @@ from werkzeug.security import check_password_hash
 
 from fipconnect.extensions import db
 from fipconnect.models import Admin
-from fipconnect.services import face, step_up
+from fipconnect.services import face, registration, step_up
 from fipconnect.services.accounts import admin_count, email_taken, new_admin, valid_account
 from fipconnect.services.availability import lock_setup
 from fipconnect.services.security import (
@@ -101,6 +101,7 @@ ID_MISMATCH = (
     "Try again in good light, or upload a clearer ID."
 )
 ACCOUNT_EXISTS = "An account with this email already exists."
+VERIFY_FIRST = "Verify your email and phone first."
 
 
 def extract_id_embedding(id_image):
@@ -125,10 +126,13 @@ def register():
     csrf_failure = require_csrf()
     if csrf_failure:
         return csrf_failure
+    # Email, phone and password come from the registration whose codes were
+    # verified (steps 1-2), never from this request.
+    pending = registration.verified(session.get("pending_registration_id"))
+    if pending is None:
+        return api_error(VERIFY_FIRST, 403)
+    pending_id, email, phone, password_hash = pending.id, pending.email, pending.phone, pending.password_hash
     payload = request.get_json(silent=True) or {}
-    email, password = read_account(payload)
-    if email is None:
-        return api_error(INVALID_ACCOUNT)
     id_image = payload.get("idImage")
     if not isinstance(id_image, str) or not id_image:
         return api_error(ID_REQUIRED)
@@ -146,15 +150,20 @@ def register():
         return api_error(ID_MISMATCH)
     if email_taken(email):
         return api_error(ACCOUNT_EXISTS, 409)
-    admin = new_admin(email, password, embedding, id_image=id_image)
+    if registration.verified(pending_id) is None:
+        # Expired, or used by a request racing this one, during the face scan.
+        return api_error(VERIFY_FIRST, 403)
+    admin = new_admin(email, None, embedding, id_image=id_image, phone=phone,
+                      password_hash=password_hash)
     db.session.add(admin)
+    registration.discard_in_session(pending_id)
     try:
         db.session.commit()
     except IntegrityError:
         # Someone registered the same email while the face scan was running.
         db.session.rollback()
         return api_error(ACCOUNT_EXISTS, 409)
-    return jsonify({"ok": True, "csrfToken": sign_in(admin)})
+    return jsonify({"ok": True, "csrfToken": sign_in(admin)})  # sign_in clears the session
 
 
 @bp.post("/api/register-admin")

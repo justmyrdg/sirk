@@ -53,6 +53,12 @@ class AdminAuthPageTests(DatabaseTestCase):
             self.assertEqual(done.status_code, 200)
         return response
 
+    def camera_page(self):
+        """A page with the face camera panel: the login face step."""
+        self.create_first_admin()
+        self.login(finish=False)
+        return self.get("/login/face").get_data(as_text=True)
+
     def logout(self):
         token = self.token("/admins/new") or self.token()
         return self.post("/logout", data={"csrf_token": token})
@@ -101,7 +107,7 @@ class AdminAuthPageTests(DatabaseTestCase):
                 self.assertEqual(self.client.get(path).status_code, 404)
 
     def test_camera_pages_have_flow_and_csrf_meta(self):
-        self.assertIn('data-flow="signup"', self.get("/register").get_data(as_text=True))
+        # The registration camera page is covered in tests/test_registration.py.
         self.create_first_admin()
         self.assertNotIn('data-flow="login"', self.get("/login").get_data(as_text=True))
         self.login(finish=False)
@@ -124,7 +130,7 @@ class AdminAuthPageTests(DatabaseTestCase):
         self.assertIn("/api/register-admin", script)
 
     def test_camera_panel_lets_you_choose_a_camera(self):
-        html = self.get("/register").get_data(as_text=True)
+        html = self.camera_page()
         self.assertRegex(html, r'<label for="face-camera-select">Camera</label>')
         self.assertRegex(html, r'<select id="face-camera-select"[^>]*>')
         self.assertRegex(html, r'data-camera-choice[^>]*hidden')  # only shown with 2+ cameras
@@ -151,7 +157,7 @@ class AdminAuthPageTests(DatabaseTestCase):
         self.assertRegex(script, r"await openAnyCamera\(\);\s*await listCameras\(\);\s*rememberOpenCamera\(\);")
 
     def test_camera_preview_is_a_face_shaped_frame(self):
-        html = self.get("/register").get_data(as_text=True)
+        html = self.camera_page()
         self.assertRegex(html, r'<div class="face-frame"[^>]*>\s*<video id="face-video"')
         css = (ROOT / "static" / "css" / "styles.css").read_text(encoding="utf-8")
         frame = re.search(r"\.face-frame \{([^}]*)\}", css)

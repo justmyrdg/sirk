@@ -52,7 +52,7 @@ FIPConnect/
 7. Start the app with `python app.py`.
 8. Clients must request event dates at least 7 days ahead (change with `FIP_MIN_LEAD_DAYS`); the Availability and Inquire pages say so and show the earliest date, the calendar marks closer days "Too soon", and the server refuses them. Admins are not limited when approving or blocking dates.
 9. Open the client site at <http://localhost:5000> (pages: `/availability`, `/inquire`, `/status`). Loopback IP URLs such as `http://127.0.0.1:5000` automatically redirect to `localhost`.
-9. Open the admin site at <http://admin.localhost:5000> (register at `/register`, sign in at `/login`; workspace pages `/inquiries`, `/schedule`, `/services`, `/analytics`, `/landing`). Anyone can register: email and password, a photo of a valid ID that shows their face, then a live face scan that must match the face on the ID. Every registered account is a full administrator. This open sign-up is intended for this school project and is not safe for a real deployment. Browsers treat `*.localhost` as this computer and as a secure origin, so camera access works there.
+9. Open the admin site at <http://admin.localhost:5000> (register at `/register`, sign in at `/login`; workspace pages `/inquiries`, `/schedule`, `/services`, `/analytics`, `/landing`). Anyone can register in three steps: email, mobile number and password; a 6-digit code sent to the email and another sent by SMS, both entered; then a photo of a valid ID that shows their face and a live face scan that must match the face on the ID. Every registered account is a full administrator. This open sign-up is intended for this school project and is not safe for a real deployment. Browsers treat `*.localhost` as this computer and as a secure origin, so camera access works there.
 
 The client site has no admin link, login, or admin code. Admin pages, the admin script, and every admin/login API respond only on the admin host; on any other host they return 404.
 
@@ -64,7 +64,7 @@ Run the tests with `python -m unittest discover -s tests`. They use `TEST_DATABA
 
 Edit the models in `fipconnect/models/`, then run `flask --app app db migrate -m "describe the change"`, review the new file in `migrations/versions/`, and apply it with `flask --app app db upgrade`. (The "Install python-dotenv" tip Flask prints is harmless: the app reads `.env` itself.)
 
-Anyone registers at `/register` with an email, a password, and a photo of a valid ID. The face service reads the largest face on the ID (so a small second "ghost" photo doesn't get in the way), and the live camera scan must match it within the same distance used for login; otherwise nothing is saved. The live scan becomes the account's saved face, and the ID photo is stored encrypted with a key derived from the same secret as the faces (it is not shown anywhere in the app). Administrators can also be added by a signed-in administrator with **Add admin** in the admin header (`/admins/new`). Before adding an admin or re-enrolling a face, the signed-in admin must first confirm it's them with a live face scan matched against their own saved face ; the confirmation lasts 5 minutes, is used up by the action (enforced in the database, so an old copy of the session cookie can't reuse it), and 5 wrong attempts lock it for 15 minutes. An admin whose saved face is from the old model can't be face-checked: someone with server access runs `flask --app app allow-face-reset EMAIL` (valid one hour), and that admin can then confirm with their password to re-enroll their face only — adding admins always needs a face confirmation. So a stolen password alone can't add an admin or replace a face. Face matching has no liveness check, so a clear photo of the real admin could still pass this step. Signing in takes two steps: the account's email and password, then a live face scan matched only against that account's own saved face (within 5 minutes of the password; 5 wrong scans lock it for 15 minutes). There is no face-only or password-only sign-in. An account with no face that can be checked (none saved, or one from the old model) is signed in by its password only to enroll a face, and can do nothing else until it has; note that during that one-time enrollment a stolen password would be enough to enroll someone else's face. If saved faces can no longer be read (for example `FIPCONNECT_SECRET_KEY` changed or `instance/secret.key` was lost), someone with server access runs `flask --app app clear-face EMAIL` for each admin; their next password sign-in then goes to face enrollment. Face detection and matching run in a local server-side JavaScript service using `@vladmandic/face-api` and its 128-value face descriptor model. Flask starts the service on `127.0.0.1:5018` the first time face recognition is used; the service accepts requests only from Flask using a token derived from the stable Flask secret key. The first recognition may take longer while the JavaScript service loads its models. The camera photo is processed in memory and discarded; only the face descriptor is stored, encrypted using a key derived from Flask's stable secret key. Keep `instance/secret.key` (or `FIPCONNECT_SECRET_KEY`) private and stable, because rotating it makes saved face templates unreadable. Face matching is not liveness detection and cannot reliably stop photo/video spoofing; keep strong passwords. Use HTTPS when deploying so browsers allow camera access.
+Anyone registers at `/register`. Step 1 takes an email, a mobile number (`09XXXXXXXXX`) and a password, and sends a 6-digit code to the email and another to the phone (SMS Gate). Step 2 (`/register/verify`) needs both codes: they expire after 10 minutes, new codes can be asked for once a minute, and 5 wrong tries cancel the registration. Only hashes of the codes are kept, in the `pending_registrations` table, and the browser cookie holds only that row's random id. If either code can't be sent, registration stops with "Couldn't send the code. Try again." Step 3 (`/register/identity`) takes a photo of a valid ID. The face service reads the largest face on the ID (so a small second "ghost" photo doesn't get in the way), and the live camera scan must match it within the same distance used for login; otherwise nothing is saved. The live scan becomes the account's saved face, the verified mobile number is saved with the account, and the ID photo is stored encrypted with a key derived from the same secret as the faces (it is not shown anywhere in the app). Administrators can also be added by a signed-in administrator with **Add admin** in the admin header (`/admins/new`). Before adding an admin or re-enrolling a face, the signed-in admin must first confirm it's them with a live face scan matched against their own saved face ; the confirmation lasts 5 minutes, is used up by the action (enforced in the database, so an old copy of the session cookie can't reuse it), and 5 wrong attempts lock it for 15 minutes. An admin whose saved face is from the old model can't be face-checked: someone with server access runs `flask --app app allow-face-reset EMAIL` (valid one hour), and that admin can then confirm with their password to re-enroll their face only — adding admins always needs a face confirmation. So a stolen password alone can't add an admin or replace a face. Face matching has no liveness check, so a clear photo of the real admin could still pass this step. Signing in takes two steps: the account's email and password, then a live face scan matched only against that account's own saved face (within 5 minutes of the password; 5 wrong scans lock it for 15 minutes). There is no face-only or password-only sign-in. An account with no face that can be checked (none saved, or one from the old model) is signed in by its password only to enroll a face, and can do nothing else until it has; note that during that one-time enrollment a stolen password would be enough to enroll someone else's face. If saved faces can no longer be read (for example `FIPCONNECT_SECRET_KEY` changed or `instance/secret.key` was lost), someone with server access runs `flask --app app clear-face EMAIL` for each admin; their next password sign-in then goes to face enrollment. Face detection and matching run in a local server-side JavaScript service using `@vladmandic/face-api` and its 128-value face descriptor model. Flask starts the service on `127.0.0.1:5018` the first time face recognition is used; the service accepts requests only from Flask using a token derived from the stable Flask secret key. The first recognition may take longer while the JavaScript service loads its models. The camera photo is processed in memory and discarded; only the face descriptor is stored, encrypted using a key derived from Flask's stable secret key. Keep `instance/secret.key` (or `FIPCONNECT_SECRET_KEY`) private and stable, because rotating it makes saved face templates unreadable. Face matching is not liveness detection and cannot reliably stop photo/video spoofing; keep strong passwords. Use HTTPS when deploying so browsers allow camera access.
 
 Existing face templates created with DeepFace use a different model and cannot be compared to the JavaScript descriptors. Those admins sign in with their password and are taken straight to face enrollment to replace their saved template. Re-enrollment does not change the account password or other records. The `import-json` command also accepts old single-admin JSON files.
 
@@ -93,7 +93,7 @@ Separating the hosts hides the admin from clients; it is not a replacement for a
 
 ## Client email and SMS notifications
 
-FIPConnect can send a confirmation when an inquiry is submitted and a new notification whenever an administrator changes its status (including Approved, Declined, and Cancelled). Both messages include the client's unique `FIP-XXXXXXXX` tracking/reference code. The existing **Check inquiry status** page already accepts that code, so clients do not need to create an account.
+Registration codes for new admins use the same email and SMS settings (see "Run locally"). FIPConnect can also send a confirmation when an inquiry is submitted and a new notification whenever an administrator changes its status (including Approved, Declined, and Cancelled). Both messages include the client's unique `FIP-XXXXXXXX` tracking/reference code. The existing **Check inquiry status** page already accepts that code, so clients do not need to create an account.
 
 Notifications are optional until provider credentials are configured. The inquiry and status update are saved even if an email or SMS provider is unavailable; notification failures are written to the Flask server log.
 
@@ -110,15 +110,16 @@ Set these environment variables before starting Flask:
 
 For Gmail, use an app password where Google account security settings allow it; do not put your normal account password in the project files.
 
-### SMS (Twilio)
+### SMS (SMS Gate)
 
-Create/configure a Twilio account and a sender number that is enabled to send SMS to your clients' destinations. Set:
+Texts are sent through [SMS Gate](https://sms-gate.app): install the SMS Gate app on an Android phone with a SIM, turn on **Cloud server**, and copy the username and password it shows. The messages go out from that phone's SIM (normal SMS charges apply), so the phone must be on and online. Set:
 
-- `TWILIO_ACCOUNT_SID`
-- `TWILIO_AUTH_TOKEN`
-- `TWILIO_FROM_NUMBER` — your Twilio SMS-enabled sender number in international format
+- `SMSGATE_USERNAME`
+- `SMSGATE_PASSWORD`
+- `SMSGATE_DEVICE_ID` — optional: send from this device (its ID is in the app)
+- `SMSGATE_URL` — optional, default `https://api.sms-gate.app/3rdparty/v1`
 
-Client mobile numbers should preferably be saved in international E.164 format (for example, `+639XXXXXXXXX`). The app also converts common Philippine `09XXXXXXXXX` and `9XXXXXXXXX` formats to `+63` before sending. Twilio account verification, destination permissions, sender registration, and applicable message charges may apply.
+Mobile numbers can be entered as `09XXXXXXXXX`, `9XXXXXXXXX` or `+639XXXXXXXXX`; the app converts them to `+63…` before sending. Without these settings client texts are skipped, but admin registration can't go ahead (it needs to send the SMS code).
 
 ### Example: Windows PowerShell
 
@@ -130,9 +131,8 @@ $env:FIP_SMTP_PORT = "587"
 $env:FIP_SMTP_USERNAME = "your-sending-address@example.com"
 $env:FIP_SMTP_PASSWORD = "your-email-app-password"
 $env:FIP_SMTP_FROM = "your-sending-address@example.com"
-$env:TWILIO_ACCOUNT_SID = "your-twilio-account-sid"
-$env:TWILIO_AUTH_TOKEN = "your-twilio-auth-token"
-$env:TWILIO_FROM_NUMBER = "+1XXXXXXXXXX"
+$env:SMSGATE_USERNAME = "your-sms-gate-username"
+$env:SMSGATE_PASSWORD = "your-sms-gate-password"
 python app.py
 ```
 
@@ -151,7 +151,7 @@ Do not commit credentials to GitHub or share them in screenshots. For production
 2. Create a **Web Service** from the repository:
    - Build Command: `pip install -r requirements.txt && npm install && flask --app app db upgrade`
    - Start Command: `gunicorn --workers 2 --threads 4 --bind 0.0.0.0:$PORT app:app`
-3. Environment variables: `DATABASE_URL` (the database's **internal** URL; `postgres://` URLs are accepted), `PYTHON_VERSION=3.12.0`, `FIPCONNECT_SECRET_KEY` (generate once, never change), `FIP_ADMIN_HOST`, `FIP_CLIENT_URL`, and optional SMTP/Twilio values.
+3. Environment variables: `DATABASE_URL` (the database's **internal** URL; `postgres://` URLs are accepted), `PYTHON_VERSION=3.12.0`, `FIPCONNECT_SECRET_KEY` (generate once, never change), `FIP_ADMIN_HOST`, `FIP_CLIENT_URL`, and the SMTP and SMS Gate values (needed for admin registration).
 4. Add both custom domains (e.g. `yoursite.com` and `admin.yoursite.com`) to the same service. No persistent disk is needed: data lives in PostgreSQL.
 
 **Moving your local data to Render:** set Render's `FIPCONNECT_SECRET_KEY` to the exact contents of your local `instance/secret.key` (otherwise imported face templates can't be decrypted), then from your computer run `flask --app app import-json` with `DATABASE_URL` set to the Render database's **external** URL in that terminal.

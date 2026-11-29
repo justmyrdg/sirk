@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% block page_title %}Verify your identity{% endblock %}
+{% block admin_main %}
+<main class="auth-wrap">
+  <section class="auth-card">
+    <span class="eyebrow">Register · Step 3 of 3</span>
+    <h1>Upload your ID and scan your face.</h1>
+    <p>Upload a photo of a valid ID that shows your face. The camera then scans your face, and it must match the photo on the ID.</p>
+    <form data-flow="signup" data-next="/">
+      <div class="field"><label for="register-id">Valid ID (photo with your face)</label><input id="register-id" name="id_image" type="file" accept="image/jpeg,image/png" required></div>
+      <button class="button">Continue and scan face</button>
+    </form>
+    {% include "partials/face_camera.html" %}
+  </section>
+</main>
+{% endblock %}

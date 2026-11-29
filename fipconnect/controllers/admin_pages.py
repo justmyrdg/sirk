@@ -2,7 +2,7 @@
 
 from flask import Blueprint, current_app, g, redirect, render_template, request, session
 
-from fipconnect.services import step_up
+from fipconnect.services import registration, step_up
 from fipconnect.services.accounts import admin_count, authenticate
 from fipconnect.services.security import (
     SESSION_EXPIRED,
@@ -89,12 +89,105 @@ def setup():
     return redirect("/register", code=303)
 
 
+# ---- Registration: details -> email + SMS codes -> ID + face ---------------
+
+PENDING = "pending_registration_id"
+
+
+def masked(phone):
+    return phone[:6] + "•••" + phone[-4:]
+
+
+def register_page(status=200, error=None, email="", phone=""):
+    return admin_page("admin/register.html", status, error=error, email=email, phone=phone)
+
+
+def verify_page(pending, status=200, error=None, sent=None):
+    return admin_page("admin/register_verify.html", status, error=error, sent=sent,
+                      email=pending.email, masked_phone=masked(pending.phone))
+
+
 @bp.get("/register")
 @admin_page_host
 def register():
     if current_admin() is not None:
         return redirect("/", code=303)
-    return admin_page("admin/register.html")
+    return register_page()
+
+
+@bp.post("/register")
+@admin_page_host
+def register_submit():
+    email = request.form.get("email", "").strip()
+    phone = request.form.get("phone", "").strip()
+    if g.get("csrf_failed"):
+        return register_page(400, SESSION_EXPIRED, email, phone)
+    password = request.form.get("password", "")
+    if password != request.form.get("confirm", ""):
+        return register_page(400, "The passwords do not match.", email, phone)
+    try:
+        pending = registration.start(email, phone, password, replacing_id=session.get(PENDING))
+    except registration.RegistrationError as error:
+        return register_page(400, str(error), email, phone)
+    session[PENDING] = pending.id
+    return redirect("/register/verify", code=303)
+
+
+@bp.get("/register/verify")
+@admin_page_host
+def register_verify():
+    pending = registration.get(session.get(PENDING))
+    if pending is None:
+        return redirect("/register", code=303)
+    return verify_page(pending)
+
+
+@bp.post("/register/verify")
+@admin_page_host
+def register_verify_submit():
+    pending = registration.get(session.get(PENDING))
+    if pending is None:
+        pending_id = session.pop(PENDING, None)
+        if pending_id and registration.exists(pending_id):
+            # Expired: say so (and clear it) rather than silently starting over.
+            registration.discard(pending_id)
+            return register_page(400, registration.EXPIRED)
+        return redirect("/register", code=303)
+    if g.get("csrf_failed"):
+        return verify_page(pending, 400, SESSION_EXPIRED)
+    try:
+        ok = registration.verify(pending, request.form.get("email_code"), request.form.get("sms_code"))
+    except registration.RegistrationError as error:
+        session.pop(PENDING, None)
+        return register_page(400, str(error))
+    if not ok:
+        return verify_page(pending, 400, "One or both codes are wrong.")
+    return redirect("/register/identity", code=303)
+
+
+@bp.post("/register/resend")
+@admin_page_host
+def register_resend():
+    pending = registration.get(session.get(PENDING))
+    if pending is None:
+        return redirect("/register", code=303)
+    if g.get("csrf_failed"):
+        return verify_page(pending, 400, SESSION_EXPIRED)
+    try:
+        registration.resend(pending)
+    except registration.RegistrationError as error:
+        return verify_page(pending, 400, str(error))
+    return verify_page(pending, sent="New codes sent.")
+
+
+@bp.get("/register/identity")
+@admin_page_host
+def register_identity():
+    if current_admin() is not None:
+        return redirect("/", code=303)
+    if registration.verified(session.get(PENDING)) is None:
+        return redirect("/register", code=303)
+    return admin_page("admin/register_identity.html")
 
 
 # ---- Account pages (camera) -------------------------------------------------

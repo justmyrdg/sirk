@@ -284,11 +284,15 @@
     clearError();
     if (trigger.tagName === "FORM") {
       const fields = Object.fromEntries(new FormData(trigger).entries());
-      if (fields.password !== fields.confirm) {
+      if ("confirm" in fields && fields.password !== fields.confirm) {
         showError("The passwords do not match.");
         return;
       }
-      account = { email: fields.email.trim().toLowerCase(), password: fields.password };
+      // The registration ID + face form has no account fields: the server
+      // already has them from the verified codes.
+      account = "email" in fields
+        ? { email: fields.email.trim().toLowerCase(), password: fields.password }
+        : {};
       const idInput = trigger.querySelector('input[name="id_image"]');
       if (idInput) {
         try {

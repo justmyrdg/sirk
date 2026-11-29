@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% block page_title %}Enter your codes{% endblock %}
+{% block admin_main %}
+<main class="auth-wrap">
+  <section class="auth-card">
+    <span class="eyebrow">Register · Step 2 of 3</span>
+    <h1>Enter your codes.</h1>
+    <p>We sent a code to <strong>{{ email }}</strong> and another to <strong>{{ masked_phone }}</strong>. They expire in 10 minutes.</p>
+    {% if sent %}<div class="notice notice-success" role="status">{{ sent }}</div>{% endif %}
+    {{ notices(error) }}
+    <form method="post" action="/register/verify">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="email-code">Code from your email</label><input id="email-code" name="email_code" inputmode="numeric" autocomplete="one-time-code" required maxlength="8" pattern="\s*\d{6}\s*"></div>
+      <div class="field"><label for="sms-code">Code from your text message</label><input id="sms-code" name="sms_code" inputmode="numeric" autocomplete="one-time-code" required maxlength="8" pattern="\s*\d{6}\s*"></div>
+      <button class="button">Verify</button>
+    </form>
+    <form method="post" action="/register/resend">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-quiet">Resend codes</button>
+    </form>
+    <p><a href="/register">Start again</a></p>
+  </section>
+</main>
+{% endblock %}

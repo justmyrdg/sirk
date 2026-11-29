@@ -37,10 +37,12 @@ def email_taken(email):
     return db.session.scalar(select(Admin.id).where(Admin.email == email)) is not None
 
 
-def new_admin(email, password, embedding, id_image=None):
+def new_admin(email, password, embedding, id_image=None, phone=None, password_hash=None):
+    """password_hash, when given, is used as is (a registration already hashed it)."""
     admin = Admin(
         email=email,
-        password_hash=generate_password_hash(password),
+        phone=phone,
+        password_hash=password_hash or generate_password_hash(password),
         face_embedding=face.encrypt_face_embedding(current_app.secret_key, embedding),
         face_model=face.FACE_MODEL,
     )

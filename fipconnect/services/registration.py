@@ -145,6 +145,20 @@ def verify(pending, email_code, sms_code):
     return False
 
 
+def exists(pending_id):
+    return bool(pending_id) and db.session.get(PendingRegistration, pending_id) is not None
+
+
+def discard_in_session(pending_id):
+    """Delete as part of the caller's transaction (no commit)."""
+    _delete(pending_id)
+
+
+def discard(pending_id):
+    _delete(pending_id)
+    db.session.commit()
+
+
 def get(pending_id):
     pending = db.session.get(PendingRegistration, pending_id) if pending_id else None
     if pending is None or _expired(pending):
