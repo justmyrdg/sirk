@@ -107,7 +107,7 @@ class RemarkRulesTests(RemarksTestCase):
 
 
 SMTP_ENV = {"FIP_SMTP_HOST": "smtp.example.com", "FIP_SMTP_FROM": "sender@example.com"}
-TWILIO_ENV = {"TWILIO_ACCOUNT_SID": "AC1", "TWILIO_AUTH_TOKEN": "t", "TWILIO_FROM_NUMBER": "+15550001111"}
+SMSGATE_ENV = {"SMSGATE_USERNAME": "U", "SMSGATE_PASSWORD": "P"}
 CLIENT = {"email": "ana@example.com", "name": "Ana", "phone": "09171234567", "reference": "FIP-AAAA2222",
           "eventName": "Garden Wedding", "eventDate": "2026-12-16"}
 
@@ -129,13 +129,12 @@ class RemarkMessagesTests(DatabaseTestCase):
     def sms(self, remark):
         response = MagicMock(status=201)
         response.__enter__.return_value = response
-        with patch.dict(os.environ, TWILIO_ENV), \
+        with patch.dict(os.environ, SMSGATE_ENV), \
                 patch.object(notifications.urllib.request, "urlopen", return_value=response) as urlopen:
             with self.app.app_context():
                 notifications.send_client_sms(dict(CLIENT), "Approved", remark)
-        body = urlopen.call_args.args[0].data.decode()
-        from urllib.parse import parse_qs
-        return parse_qs(body)["Body"][0]
+        import json
+        return json.loads(urlopen.call_args.args[0].data)["textMessage"]["text"]
 
     def test_email_shows_escaped_remark(self):
         html, text = self.email("Pay <b>50%</b> deposit")
@@ -160,11 +159,11 @@ class RemarkMessagesTests(DatabaseTestCase):
     def test_note_only_sms_does_not_repeat_the_status_news(self):
         response = MagicMock(status=201)
         response.__enter__.return_value = response
-        with patch.dict(os.environ, TWILIO_ENV),                 patch.object(notifications.urllib.request, "urlopen", return_value=response) as urlopen:
+        with patch.dict(os.environ, SMSGATE_ENV),                 patch.object(notifications.urllib.request, "urlopen", return_value=response) as urlopen:
             with self.app.app_context():
                 notifications.send_client_sms(dict(CLIENT), "Approved", "Send the deposit.", note_only=True)
-        from urllib.parse import parse_qs
-        body = parse_qs(urlopen.call_args.args[0].data.decode())["Body"][0]
+        import json
+        body = json.loads(urlopen.call_args.args[0].data)["textMessage"]["text"]
         self.assertNotIn("APPROVED", body)
         self.assertIn("Note: Send the deposit.", body)
 

@@ -1,14 +1,15 @@
-"""Client notifications by email (SMTP) and SMS (Twilio).
+"""Notifications by email (SMTP) and SMS (SMS Gate): client inquiry updates
+and admin registration codes.
 
 Both are optional: each is skipped unless its settings are present, and a
 failure never undoes the saved inquiry or status change."""
 
 import base64
+import json
 import os
 import re
 import smtplib
 import ssl
-import urllib.parse
 import urllib.request
 from datetime import date
 from email.message import EmailMessage
@@ -65,13 +66,43 @@ def add_designed_version(message, context):
         )
 
 
-def send_client_email(inquiry, status, remark="", note_only=False):
-    """Send a client update when SMTP settings are configured."""
-    host = os.environ.get("FIP_SMTP_HOST")
+def smtp_sender():
+    return os.environ.get("FIP_SMTP_FROM") or os.environ.get("FIP_SMTP_USERNAME")
+
+
+def smtp_configured():
+    return bool(os.environ.get("FIP_SMTP_HOST") and smtp_sender())
+
+
+def send_email(message):
+    """Send through SMTP (sets From). False when SMTP isn't configured."""
+    if not smtp_configured():
+        current_app.logger.info("Email skipped: SMTP is not fully configured.")
+        return False
     username = os.environ.get("FIP_SMTP_USERNAME")
     password = os.environ.get("FIP_SMTP_PASSWORD")
-    sender = os.environ.get("FIP_SMTP_FROM") or username
-    if not all((host, sender, inquiry.get("email"))):
+    message["From"] = smtp_sender()
+    port = int(os.environ.get("FIP_SMTP_PORT", "587"))
+    timeout = int(os.environ.get("FIP_SMTP_TIMEOUT", "15"))
+    use_ssl = os.environ.get("FIP_SMTP_USE_SSL", "false").lower() == "true"
+    smtp_class = smtplib.SMTP_SSL if use_ssl else smtplib.SMTP
+    smtp_kwargs = {"host": os.environ["FIP_SMTP_HOST"], "port": port, "timeout": timeout}
+    if use_ssl:
+        smtp_kwargs["context"] = ssl.create_default_context()
+    with smtp_class(**smtp_kwargs) as smtp:
+        smtp.ehlo()
+        if not use_ssl:
+            smtp.starttls(context=ssl.create_default_context())
+            smtp.ehlo()
+        if username and password:
+            smtp.login(username, password)
+        smtp.send_message(message)
+    return True
+
+
+def send_client_email(inquiry, status, remark="", note_only=False):
+    """Send a client update when SMTP settings are configured."""
+    if not (smtp_configured() and inquiry.get("email")):
         current_app.logger.info("Email notification skipped: SMTP is not fully configured.")
         return False
 
@@ -95,7 +126,6 @@ def send_client_email(inquiry, status, remark="", note_only=False):
         headline = HEADLINES.get(status, "Your inquiry was updated")
         text = status_messages.get(status, "Your inquiry status has been updated.")
     message["Subject"] = subject
-    message["From"] = sender
     message["To"] = inquiry["email"]
     name = inquiry.get("name", "Client")
     status_url = current_app.config["CLIENT_URL"].rstrip("/") + "/status"
@@ -117,38 +147,52 @@ def send_client_email(inquiry, status, remark="", note_only=False):
         "event_name": event_name, "event_date": event_date, "reference": reference, "status_url": status_url,
         "remark": remark,
     })
-    port = int(os.environ.get("FIP_SMTP_PORT", "587"))
-    timeout = int(os.environ.get("FIP_SMTP_TIMEOUT", "15"))
-    use_ssl = os.environ.get("FIP_SMTP_USE_SSL", "false").lower() == "true"
-    smtp_class = smtplib.SMTP_SSL if use_ssl else smtplib.SMTP
-    smtp_kwargs = {"host": host, "port": port, "timeout": timeout}
-    if use_ssl:
-        smtp_kwargs["context"] = ssl.create_default_context()
-    with smtp_class(**smtp_kwargs) as smtp:
-        smtp.ehlo()
-        if not use_ssl:
-            smtp.starttls(context=ssl.create_default_context())
-            smtp.ehlo()
-        if username and password:
-            smtp.login(username, password)
-        smtp.send_message(message)
-    return True
+    return send_email(message)
+
+
+SMSGATE_URL = "https://api.sms-gate.app/3rdparty/v1"
+USER_AGENT = "FIPConnect/1.0"  # SMS Gate's Cloudflare refuses Python's default
+
+
+def normalise_phone(raw):
+    """Philippine mobile (09..., 9..., +63...) or any E.164 number -> E.164, else None."""
+    number = str(raw or "").strip().replace(" ", "").replace("-", "")
+    if number.startswith("09") and len(number) == 11:
+        number = "+63" + number[1:]
+    elif number.startswith("9") and len(number) == 10:
+        number = "+63" + number
+    return number if re.fullmatch(r"\+[1-9]\d{7,14}", number) else None
+
+
+def send_sms(to_number, body):
+    """Send one SMS through SMS Gate. False when it isn't configured; raises
+    urllib errors when sending fails, so callers decide what that means."""
+    username = os.environ.get("SMSGATE_USERNAME")
+    password = os.environ.get("SMSGATE_PASSWORD")
+    if not (username and password):
+        current_app.logger.info("SMS skipped: SMS Gate is not configured.")
+        return False
+    payload = {"textMessage": {"text": body}, "phoneNumbers": [to_number]}
+    device_id = os.environ.get("SMSGATE_DEVICE_ID")
+    if device_id:
+        payload["deviceId"] = device_id
+    url = (os.environ.get("SMSGATE_URL") or SMSGATE_URL).rstrip("/") + "/messages"
+    credentials = base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+    sms_request = urllib.request.Request(
+        url, data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": f"Basic {credentials}", "Content-Type": "application/json",
+                 "User-Agent": USER_AGENT},
+        method="POST",
+    )
+    with urllib.request.urlopen(sms_request, timeout=15) as response:
+        return 200 <= response.status < 300
+
 
 def send_client_sms(inquiry, status, remark="", note_only=False):
-    """Send an SMS through Twilio when its credentials are configured."""
-    account_sid = os.environ.get("TWILIO_ACCOUNT_SID")
-    auth_token = os.environ.get("TWILIO_AUTH_TOKEN")
-    from_number = os.environ.get("TWILIO_FROM_NUMBER")
-    to_number = str(inquiry.get("phone", "")).strip().replace(" ", "").replace("-", "")
-    if not all((account_sid, auth_token, from_number, to_number)):
-        current_app.logger.info("SMS notification skipped: Twilio is not fully configured.")
-        return False
-    if to_number.startswith("09") and len(to_number) == 11:
-        to_number = "+63" + to_number[1:]
-    elif to_number.startswith("9") and len(to_number) == 10:
-        to_number = "+63" + to_number
-    if not re.fullmatch(r"\+[1-9]\d{7,14}", to_number):
-        current_app.logger.warning("SMS notification skipped: client phone is not in E.164 format.")
+    """Send a client update by SMS when SMS Gate is configured."""
+    to_number = normalise_phone(inquiry.get("phone"))
+    if to_number is None:
+        current_app.logger.warning("SMS notification skipped: client phone is not a valid mobile number.")
         return False
 
     reference = inquiry.get("reference", "")
@@ -164,19 +208,43 @@ def send_client_sms(inquiry, status, remark="", note_only=False):
     lead = NOTE_SMS if note_only else sms_messages.get(status, "Your inquiry status has been updated.")
     body = f"{lead} Event: {event_name}. Status: {status}. Tracking code: {reference}. Use this code on the FIPConnect website to track your inquiry."
     if remark:
-        # Plain "..." (not "…") keeps the SMS in the cheaper GSM-7 encoding.
+        # Plain "..." (not the single-character ellipsis) keeps the SMS in the cheaper GSM-7 encoding.
         short = remark if len(remark) <= SMS_REMARK_LIMIT else remark[:SMS_REMARK_LIMIT - 3] + "..."
         body += f" Note: {short}"
-    url = f"https://api.twilio.com/2010-04-01/Accounts/{account_sid}/Messages.json"
-    data = urllib.parse.urlencode({"From": from_number, "To": to_number, "Body": body}).encode("utf-8")
-    credentials = base64.b64encode(f"{account_sid}:{auth_token}".encode("utf-8")).decode("ascii")
-    sms_request = urllib.request.Request(
-        url, data=data,
-        headers={"Authorization": f"Basic {credentials}", "Content-Type": "application/x-www-form-urlencoded"},
-        method="POST",
+    return send_sms(to_number, body)
+
+
+# ---- Admin registration codes ----------------------------------------------
+
+def send_code_email(email, code):
+    """The registration code by email. False when SMTP isn't configured."""
+    if not smtp_configured():
+        return False
+    message = EmailMessage()
+    subject = f"FIPConnect registration code: {code}"
+    message["Subject"] = subject
+    message["To"] = email
+    message.set_content(
+        f"Your FIPConnect registration code is {code}.\n\n"
+        "This code expires in 10 minutes. If you didn't try to register, ignore this email.\n\n"
+        "Flare Infinity Productions"
     )
-    with urllib.request.urlopen(sms_request, timeout=15) as response:
-        return 200 <= response.status < 300
+    logo_cid = make_msgid(domain="fipconnect")
+    html = render_template("email/verification_code.html", logo_cid=logo_cid[1:-1],
+                           subject=subject, code=code)
+    message.add_alternative(html, subtype="html")
+    logo = Path(current_app.static_folder) / LOGO
+    if logo.is_file():
+        message.get_payload()[1].add_related(
+            logo.read_bytes(), "image", "png", cid=logo_cid, filename="logo.png"
+        )
+    return send_email(message)
+
+
+def send_code_sms(phone, code):
+    """The registration code by SMS. False when SMS Gate isn't configured."""
+    return send_sms(phone, f"Your FIPConnect registration code is {code}. It expires in 10 minutes. Don't share it.")
+
 
 def notify_client(inquiry, status, remark="", note_only=False):
     # Notification failures must not undo a saved inquiry/status update.
