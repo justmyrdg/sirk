@@ -1,0 +1,5 @@
+{# A moment as date · time (Philippine time) and how long ago, e.g.
+   Nov 29, 2026 · 3:42 PM (2 hours ago). The full date-time is in the title. #}
+{% macro when(value) -%}
+<time class="when" datetime="{{ value | iso_ph }}" title="{{ value | datetime_ph }} (Philippine time)"><span class="when-date">{{ value | date_ph }}</span><span class="when-time">{{ value | time_ph }}</span><span class="when-ago">{{ value | time_ago }}</span></time>
+{%- endmacro %}

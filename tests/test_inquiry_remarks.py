@@ -239,3 +239,26 @@ class RemarkPagesTests(RemarksTestCase):
         self.assertIn("Checking &lt;venue&gt; availability.", result)
         self.assertLess(result.index("Please send the deposit."), result.index("Checking &lt;venue&gt;"))
         self.assertIn('class="status-timeline"', result)
+
+    def assert_every_step_has_date_time_and_ago(self, html, steps):
+        import re
+        stamps = re.findall(r'<time class="when" datetime="([^"]+)"[^>]*>(.*?)</time>', html, re.S)
+        self.assertGreaterEqual(len(stamps), steps)
+        for iso, inner in stamps:
+            self.assertRegex(iso, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$")
+            self.assertRegex(inner, r'class="when-date">[A-Z][a-z]{2} \d{1,2}, \d{4}<')
+            self.assertRegex(inner, r'class="when-time">\d{1,2}:\d\d [AP]M<')
+            self.assertRegex(inner, r'class="when-ago">(just now|\d+ \w+ ago|yesterday)<')
+
+    def test_client_status_page_shows_date_time_and_ago_for_every_step(self):
+        self.change("Cancelled", "Client asked to cancel.")
+        reference = db.session.get(Inquiry, self.inquiry_id).reference
+        status_page = self.client.get("/status").get_data(as_text=True)
+        result = self.client.post("/status", data={
+            "csrf_token": csrf_from(status_page), "reference": reference}).get_data(as_text=True)
+        # Submitted line + 2 timeline steps (Submitted, Cancelled).
+        self.assert_every_step_has_date_time_and_ago(result, 3)
+
+    def test_admin_review_shows_date_time_and_ago_for_every_step(self):
+        self.change("Under Review", "")
+        self.assert_every_step_has_date_time_and_ago(self.admin_html(f"/inquiries/{self.inquiry_id}"), 3)

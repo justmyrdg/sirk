@@ -11,7 +11,7 @@ import re
 import smtplib
 import ssl
 import urllib.request
-from datetime import date
+from datetime import date, datetime, timezone
 from email.message import EmailMessage
 from email.utils import make_msgid
 from pathlib import Path
@@ -42,6 +42,10 @@ SMS_REMARK_LIMIT = 300  # keeps the text message short
 NOTE_HEADLINE = "A note about your inquiry"
 NOTE_TEXT = "The FIP team added a note about your event inquiry. Your inquiry status has not changed."
 NOTE_SMS = "FIP added a note about your FIPConnect inquiry."
+
+
+def now():
+    return datetime.now(timezone.utc)
 
 
 def written_date(value):
@@ -129,12 +133,15 @@ def send_client_email(inquiry, status, remark="", note_only=False):
     message["To"] = inquiry["email"]
     name = inquiry.get("name", "Client")
     status_url = current_app.config["CLIENT_URL"].rstrip("/") + "/status"
+    from fipconnect.views import datetime_ph
+    updated_at = datetime_ph(now())
     # Plain-text copy, for mail apps that don't show HTML.
     message.set_content(
         f"Hello {name},\n\n"
         f"{text}\n\n"
         f"Event: {event_name}\nRequested date: {event_date}\n"
         f"Inquiry status: {status}\n"
+        f"Updated: {updated_at} (Philippine time)\n"
         f"Tracking/reference code: {reference}\n\n"
         + (f"Note from the FIP team: {remark}\n\n" if remark else "")
         + f"You can track your inquiry at {status_url} by entering this code. "
@@ -145,6 +152,7 @@ def send_client_email(inquiry, status, remark="", note_only=False):
         "subject": subject, "status": status, "headline": headline,
         "colour": STATUS_COLOURS.get(status, DEFAULT_COLOUR), "name": name, "message": text,
         "event_name": event_name, "event_date": event_date, "reference": reference, "status_url": status_url,
+        "updated_at": updated_at,
         "remark": remark,
     })
     return send_email(message)

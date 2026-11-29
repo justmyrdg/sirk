@@ -1,10 +1,11 @@
 {% extends "admin/layout.html" %}
+{% from "partials/when.html" import when %}
 {% from "partials/admin_tables.html" import csrf_field %}
 {% from "partials/status_pill.html" import pill %}
 {% block page_title %}Review inquiry{% endblock %}
 {% block content %}
 <div class="admin-heading">
-  <div><span class="eyebrow">Review inquiry</span><h1>{{ inquiry.event_name }}</h1><p>Submitted {{ inquiry.created_at | date_ph }} · reference {{ inquiry.reference }} · {{ pill(inquiry.status) }}</p></div>
+  <div><span class="eyebrow">Review inquiry</span><h1>{{ inquiry.event_name }}</h1><p>Submitted {{ when(inquiry.created_at) }} · reference {{ inquiry.reference }} · {{ pill(inquiry.status) }}</p></div>
   <a class="button button-quiet button-small" href="/inquiries">← All inquiries</a>
 </div>
 <section class="panel">
