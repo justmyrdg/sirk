@@ -20,6 +20,7 @@
   };
   const CONFIRM_FIRST = "Confirm it's you first.";
   const SIGN_IN_TIMED_OUT = "Sign-in timed out. Enter your password again.";
+  const VERIFY_FIRST = "Verify your email and phone first.";
   const trigger = document.querySelector("[data-flow]");
   if (!trigger) return;
 
@@ -339,6 +340,8 @@
       if (error.message === CONFIRM_FIRST) setTimeout(() => window.location.reload(), 2000);
       // The 5 minutes after the password ran out: enter the password again.
       if (error.message === SIGN_IN_TIMED_OUT) setTimeout(() => window.location.assign("/login?expired=1"), 2000);
+      // The verified registration ran out: start registration again.
+      if (error.message === VERIFY_FIRST) setTimeout(() => window.location.assign("/register"), 2000);
     } finally {
       action.disabled = false;
     }

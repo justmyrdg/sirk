@@ -278,8 +278,12 @@ class RegisterFlowPagesTests(RegisterApiTests):
         self.assertEqual(self.sender.sends, 0)
 
     def test_step1_again_replaces_the_old_pending_row(self):
+        from datetime import datetime, timedelta, timezone
+        from fipconnect.services import registration
         self.step1()
-        self.step1()
+        later = datetime.now(timezone.utc) + timedelta(seconds=61)
+        with patch.object(registration, "now", return_value=later):
+            self.step1()
         self.assertEqual(self.pending_rows(), 1)
 
     def test_verify_wrong_then_right(self):

@@ -8,6 +8,7 @@ import urllib.error
 from datetime import datetime, timedelta, timezone
 
 from flask import current_app
+from sqlalchemy import or_, select
 from werkzeug.security import generate_password_hash
 
 from fipconnect.extensions import db
@@ -16,6 +17,7 @@ from fipconnect.services import notifications
 from fipconnect.services.accounts import email_taken, valid_account
 
 CODE_TTL_SECONDS = 600
+VERIFIED_TTL_SECONDS = 1800  # time for the ID + face step once the codes are right
 RESEND_SECONDS = 60
 MAX_ATTEMPTS = 5
 
@@ -90,6 +92,14 @@ def start(email, phone, password, replacing_id=None):
         raise RegistrationError(INVALID_PHONE)
     if email_taken(email):
         raise RegistrationError(ACCOUNT_EXISTS)
+    # Step 1 sends a text from the owner's SIM: at most once a minute per phone
+    # or email, however the request is made (resubmitting, a new session).
+    recent = db.session.scalar(select(PendingRegistration.id).where(
+        or_(PendingRegistration.phone == phone, PendingRegistration.email == email),
+        PendingRegistration.sent_at > now() - timedelta(seconds=RESEND_SECONDS),
+    ).limit(1))
+    if recent is not None:
+        raise RegistrationError(RESEND_TOO_SOON)
     pending = PendingRegistration(
         id=secrets.token_urlsafe(32),
         email=email,
@@ -134,6 +144,7 @@ def verify(pending, email_code, sms_code):
     sms_ok = _matches(sms_code, pending.sms_code_hash)
     if email_ok and sms_ok:
         pending.verified_at = now()
+        pending.expires_at = pending.verified_at + timedelta(seconds=VERIFIED_TTL_SECONDS)
         db.session.commit()
         return True
     pending.attempts += 1

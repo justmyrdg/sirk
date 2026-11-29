@@ -112,6 +112,7 @@ class RegistrationCodeTests(DatabaseTestCase):
 
     def test_start_replacing_deletes_old_row(self):
         first = self.start().id
+        self.later(61)  # step 1 can send codes once a minute
         second = self.start(replacing_id=first).id
         self.assertNotEqual(first, second)
         self.assertEqual(self.rows(), 1)
@@ -178,3 +179,28 @@ class RegistrationCodeTests(DatabaseTestCase):
         db.session.add(admin)
         db.session.commit()
         self.assertEqual(db.session.scalar(select(Admin.phone)), "+639171234567")
+
+
+class ReviewFixTests(RegistrationCodeTests):
+    def test_verified_registration_lasts_30_minutes_for_the_id_step(self):
+        pending = self.start()
+        self.later(500)  # codes typed in near the end of their 10 minutes
+        self.assertTrue(registration.verify(pending, self.sender.email_code, self.sender.sms_code))
+        self.later(500 + 25 * 60)
+        self.assertIsNotNone(registration.verified(pending.id))
+        self.later(500 + 31 * 60)
+        self.assertIsNone(registration.verified(pending.id))
+
+    def test_step1_again_within_a_minute_is_refused_for_same_phone_or_email(self):
+        first = self.start()
+        self.later(20)
+        for kwargs in ({"replacing_id": first.id}, {"email": "other@example.com"},
+                       {"phone": "09998887777"}):
+            with self.subTest(kwargs=kwargs):
+                with self.assertRaises(registration.RegistrationError) as caught:
+                    self.start(**kwargs)
+                self.assertIn("Wait a minute", str(caught.exception))
+                self.assertEqual(self.sender.sends, 0)
+        self.later(61)
+        self.start(replacing_id=first.id)
+        self.assertEqual(self.rows(), 1)
