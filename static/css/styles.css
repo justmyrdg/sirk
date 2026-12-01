@@ -114,13 +114,47 @@ a { color: inherit; text-decoration: none; }
 .process-step { display: grid; flex: none; width: 32px; height: 32px; place-items: center; border-radius: 50%; color: white; background: var(--accent); font-size: 14px; font-weight: 700; }
 .process-strip strong { display: block; margin: 5px 0 4px; color: var(--primary-dark); font-size: 14px; }
 .process-strip p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+/* Home "Get in touch": contact details and social pages set on the admin Landing page. */
+.contact-section { padding-top: 0; }
+.contact-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 17px; }
+.contact-grid-single { grid-template-columns: 1fr; }
+.contact-card { display: flex; flex-direction: column; padding: 28px; border: 1px solid var(--line); border-radius: 14px; background: white; }
+.contact-card h3 { margin: 0 0 16px; font-family: "Playfair Display", Georgia, serif; font-size: 22px; }
+.contact-card > p { margin: -8px 0 16px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.contact-list, .social-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.contact-grid:not(.contact-grid-single) .contact-list { gap: 16px; }
+.contact-grid-single .contact-list { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.contact-list li { display: flex; gap: 13px; align-items: flex-start; min-width: 0; }
+.contact-list small { display: block; margin-bottom: 2px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; }
+.contact-list a, .contact-list span { color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.contact-list a:hover { color: var(--accent-dark); }
+.contact-icon, .social-icon { display: grid; flex: none; width: 40px; height: 40px; place-items: center; border-radius: 11px; color: var(--primary); background: var(--primary-soft); }
+.contact-icon svg, .social-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.contact-inquire { align-self: flex-start; margin-top: 24px; }
+.social-list { gap: 10px; }
+.social-link { display: flex; align-items: center; gap: 13px; padding: 10px 14px 10px 10px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); transition: border-color .18s ease, background .18s ease; }
+.social-link:hover { border-color: #b9cbe3; background: #f7faff; }
+.social-link strong { display: block; font-size: 14px; }
+.social-link small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.social-link > span:nth-child(2) { flex: 1; min-width: 0; }
+.social-arrow { color: var(--muted); font-size: 15px; }
+.social-facebook .social-icon { color: #1877f2; background: #e9f1fe; }
+.social-instagram .social-icon { color: #c13584; background: #fcebf4; }
+.social-tiktok .social-icon { color: #111; background: #eef0f3; }
+.social-youtube .social-icon { color: #e62117; background: #fdeceb; }
+.social-linkedin .social-icon { color: #0a66c2; background: #e8f1fb; }
+.landing-edit-section { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--line); }
+.landing-edit-section h2 { margin: 0 0 4px; font-size: 16px; }
+.landing-edit-section p { margin: 0; }
 @media (max-width: 900px) {
   .services-section .service-grid-3 { grid-template-columns: repeat(2, 1fr); }
   .process-strip { grid-template-columns: 1fr; gap: 16px; }
+  .contact-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .services-section .service-grid { grid-template-columns: 1fr; }
   .process-strip { padding: 20px; }
+  .contact-card { padding: 22px; }
 }
 .cta-band { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 31px 36px; border-radius: 16px; color: white; background: linear-gradient(112deg, var(--primary-dark), var(--primary) 70%, #1e5a9b); box-shadow: var(--shadow); }
 .cta-band h2 { margin: 0 0 6px; font-family: "Playfair Display", Georgia, serif; font-size: 28px; }

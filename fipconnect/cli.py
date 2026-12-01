@@ -22,6 +22,7 @@ from fipconnect.models import (
     SiteSettings,
 )
 from fipconnect.models._types import as_decimal
+from fipconnect.models.site_settings import CONTACT_FIELDS
 
 DEFAULT_EXPORT = ROOT / "instance" / "fipconnect.json"
 
@@ -194,7 +195,7 @@ def import_json(path):
         landing = data.get("landing")
         if isinstance(landing, dict):
             settings = db.session.get(SiteSettings, 1) or SiteSettings(id=1)
-            for field in ("organizer", "headline", "intro"):
+            for field in ("organizer", "headline", "intro", *CONTACT_FIELDS):
                 if landing.get(field):
                     setattr(settings, field, landing[field])
             db.session.add(settings)

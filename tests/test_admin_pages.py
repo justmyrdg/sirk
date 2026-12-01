@@ -148,6 +148,36 @@ class AdminWorkspaceTests(DatabaseTestCase):
         self.assertEqual(response.status_code, 303)
         self.assertIn("New Org", self.client.get("/").get_data(as_text=True))
 
+    def test_landing_contact_shows_on_client_home(self):
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn('id="contact"', home)  # nothing set yet: no section
+        response = self.post("/landing", {
+            "organizer": "Flare", "headline": "Head", "intro": "Intro",
+            "contact_email": "events@flare.ph", "contact_phone": "+63 917 123 4567",
+            "contact_address": "Lipa City, Batangas", "office_hours": "Mon-Fri, 9 AM - 6 PM",
+            "facebook_url": "facebook.com/flareinfinity", "instagram_url": "",
+        })
+        self.assertEqual(response.status_code, 303)
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertIn('id="contact"', home)
+        self.assertIn('href="mailto:events@flare.ph"', home)
+        self.assertIn('href="tel:+639171234567"', home)
+        self.assertIn("Mon-Fri, 9 AM - 6 PM", home)
+        self.assertIn('href="https://facebook.com/flareinfinity"', home)
+        self.assertNotIn("social-instagram", home)
+        editor = self.get("/landing").get_data(as_text=True)
+        self.assertIn('value="events@flare.ph"', editor)
+
+    def test_landing_contact_error_keeps_typed_values(self):
+        response = self.post("/landing", {"organizer": "Flare", "headline": "Head", "intro": "Intro",
+                                          "contact_email": "events@flare.ph", "youtube_url": "javascript:alert(1)"})
+        html = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Enter the full YouTube page address", html)
+        self.assertIn('value="events@flare.ph"', html)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(SiteSettings, 1).contact_email, "")
+
     def test_schedule_bad_month_falls_back(self):
         self.assertEqual(self.get("/schedule?month=2027-13").status_code, 200)
 

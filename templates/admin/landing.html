@@ -12,7 +12,15 @@
     <div class="field field-wide"><label for="organizer">Organizer name</label><input id="organizer" name="organizer" maxlength="120" required value="{{ form.organizer }}"></div>
     <div class="field field-wide"><label for="headline">Main headline</label><input id="headline" name="headline" maxlength="160" required value="{{ form.headline }}"></div>
     <div class="field field-wide"><label for="intro">Introduction</label><textarea id="intro" name="intro" maxlength="500" required>{{ form.intro }}</textarea></div>
-    <div><button class="button">Save landing page</button></div>
+    <div class="field-wide landing-edit-section"><h2>Contact &amp; social media</h2><p class="field-hint">Shown in the "Get in touch" section of the home page. Leave a field empty to hide it; the section is hidden when every field is empty.</p></div>
+    <div class="field"><label for="contact-email">Email address</label><input id="contact-email" name="contact_email" type="email" maxlength="160" placeholder="events@yourcompany.com" value="{{ form.contact_email }}"></div>
+    <div class="field"><label for="contact-phone">Contact number</label><input id="contact-phone" name="contact_phone" type="tel" maxlength="40" placeholder="0917 123 4567" value="{{ form.contact_phone }}"></div>
+    <div class="field"><label for="contact-address">Office address</label><input id="contact-address" name="contact_address" maxlength="240" placeholder="Street, city, province" value="{{ form.contact_address }}"></div>
+    <div class="field"><label for="office-hours">Office hours</label><input id="office-hours" name="office_hours" maxlength="120" placeholder="Mon–Fri, 9:00 AM – 6:00 PM" value="{{ form.office_hours }}"></div>
+    {% for field, label in social_networks.items() %}
+    <div class="field"><label for="{{ field }}">{{ label }} page</label><input id="{{ field }}" name="{{ field }}" type="text" inputmode="url" maxlength="300" placeholder="https://www.{{ label | lower }}.com/yourpage" value="{{ form[field] }}"></div>
+    {% endfor %}
+    <div class="field-wide"><button class="button">Save landing page</button></div>
   </form>
 </section>
 {% endblock %}

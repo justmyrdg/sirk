@@ -64,5 +64,42 @@
   </ol>
 </section>
 
+{% if landing.has_contact %}
+{% set socials = landing.social_links() %}
+{% set social_icons = {
+  "facebook": '<path d="M14 8.5V7c0-.8.5-1.2 1.2-1.2H17V2.6h-2.6C11.7 2.6 10.6 4.3 10.6 7v1.5H8.4v3.2h2.2v9.7H14v-9.7h2.6l.4-3.2z" fill="currentColor" stroke="none"/>',
+  "instagram": '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor" stroke="none"/>',
+  "tiktok": '<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.4 2.6 2.2 4.4 5 4.6"/>',
+  "youtube": '<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.2 9.2v5.6l4.8-2.8z" fill="currentColor"/>',
+  "linkedin": '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M8 10.5V16M8 7.6v.1M11.5 16v-5.5M11.5 13c0-1.6 1-2.6 2.3-2.6s2.2.9 2.2 2.6V16"/>',
+} %}
+<section class="section contact-section" id="contact" aria-labelledby="contact-title">
+  <div class="section-heading"><div><span class="eyebrow">Contact us</span><h2 class="serif" id="contact-title">Get in touch.</h2></div><p>Message us online or reach the team directly. For a date and quote, send an inquiry and we will follow up.</p></div>
+  <div class="contact-grid{% if not socials %} contact-grid-single{% endif %}">
+    <div class="contact-card">
+      <h3>Talk to our team</h3>
+      <ul class="contact-list">
+        {% if landing.contact_email %}<li><span class="contact-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg></span><div><small>Email</small><a href="mailto:{{ landing.contact_email }}">{{ landing.contact_email }}</a></div></li>{% endif %}
+        {% if landing.contact_phone %}<li><span class="contact-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3.5l1.7 4.3-2.2 1.4a11 11 0 0 0 5.3 5.3l1.4-2.2L19 14.5V18a2 2 0 0 1-2 2A15 15 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span><div><small>Call or text</small><a href="{{ landing.phone_href }}">{{ landing.contact_phone }}</a></div></li>{% endif %}
+        {% if landing.contact_address %}<li><span class="contact-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><div><small>Office</small><a href="{{ landing.map_href }}" target="_blank" rel="noopener">{{ landing.contact_address }}</a></div></li>{% endif %}
+        {% if landing.office_hours %}<li><span class="contact-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><div><small>Office hours</small><span>{{ landing.office_hours }}</span></div></li>{% endif %}
+      </ul>
+      <a class="button contact-inquire" href="/inquire">Send an inquiry →</a>
+    </div>
+    {% if socials %}
+    <div class="contact-card contact-card-social">
+      <h3>Follow us</h3>
+      <p>See our latest events and message us on social media.</p>
+      <ul class="social-list">
+        {% for social in socials %}
+        <li><a class="social-link social-{{ social.key }}" href="{{ social.url }}" target="_blank" rel="noopener"><span class="social-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{{ social_icons[social.key] | safe }}</svg></span><span><strong>{{ social.label }}</strong><small>{{ social.handle }}</small></span><span class="social-arrow" aria-hidden="true">↗</span></a></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
 <section class="cta-band"><div><h2>Have a date in mind?</h2><p>Check availability and tell us a little about your event.</p></div><a class="button" href="/inquire">Plan your event →</a></section>
 {% endblock %}

@@ -9,6 +9,7 @@ from sqlalchemy import select
 from fipconnect.controllers.admin_pages import admin_page
 from fipconnect.extensions import db
 from fipconnect.models import STATUSES, Block, Booking, Inquiry, Service, SiteSettings
+from fipconnect.models.site_settings import CONTACT_FIELDS, SOCIAL_NETWORKS
 from fipconnect.services import catalog, inquiries, metrics, schedule
 from fipconnect.services.analytics import analytics
 from fipconnect.services.calendar import calendar_weeks, month_from_param, shift_month
@@ -367,21 +368,23 @@ def analytics_page():
 
 
 def landing_view(form, error=None, status=200):
-    return admin_page("admin/landing.html", status, active_tab="Landing page", form=form, error=error)
+    return admin_page("admin/landing.html", status, active_tab="Landing page", form=form, error=error,
+                      social_networks=SOCIAL_NETWORKS)
 
 
 @bp.get("/landing")
 @page_admin_required
 def landing_page():
-    return landing_view(db.session.get(SiteSettings, 1).to_dict())
+    settings = db.session.get(SiteSettings, 1)
+    return landing_view({**settings.to_dict(), **settings.contact_dict()})
 
 
 @bp.post("/landing")
 @page_admin_required
 def landing_update():
-    form = {field: request.form.get(field, "") for field in ("organizer", "headline", "intro")}
+    form = {field: request.form.get(field, "") for field in ("organizer", "headline", "intro", *CONTACT_FIELDS)}
     return handle_form(
         lambda message, status: landing_view(form, message, status),
-        lambda: catalog.update_landing(form["organizer"], form["headline"], form["intro"]),
+        lambda: catalog.update_landing(form["organizer"], form["headline"], form["intro"], contact=form),
         "Landing page updated.", "/landing",
     )

@@ -140,6 +140,34 @@ class DomainTests(DatabaseTestCase):
         self.assertEqual(catalog.edit_service(service.id, "Renamed", "D2").name, "Renamed")
         catalog.delete_service(service.id)
 
+    def test_landing_contact_rules(self):
+        contact = {"contact_email": "", "contact_phone": "", "facebook_url": ""}
+        cases = [
+            ({"contact_email": "not-an-email"}, "Enter a valid contact email address."),
+            ({"contact_phone": "call me"}, "Enter a valid contact number, for example 0917 123 4567."),
+            ({"contact_phone": "123"}, "Enter a valid contact number, for example 0917 123 4567."),
+            ({"facebook_url": "javascript:alert(1)"},
+             "Enter the full Facebook page address, for example https://www.facebook.com/yourpage."),
+            ({"instagram_url": "ftp://instagram.com/x"},
+             "Enter the full Instagram page address, for example https://www.instagram.com/yourpage."),
+            ({"office_hours": "x" * 121}, "Keep each contact detail within its allowed length."),
+        ]
+        for overrides, message in cases:
+            with self.subTest(message=message, overrides=overrides):
+                self.assert_rejected(
+                    lambda: catalog.update_landing("Org", "Head", "Intro", contact={**contact, **overrides}),
+                    message, 400,
+                )
+        settings = catalog.update_landing("Org", "Head", "Intro", contact={
+            "contact_email": "events@flare.ph", "contact_phone": "0917 123 4567",
+            "facebook_url": " facebook.com/flareinfinity ", "tiktok_url": "https://www.tiktok.com/@flare",
+        })
+        self.assertEqual(settings.facebook_url, "https://facebook.com/flareinfinity")
+        self.assertEqual(settings.phone_href, "tel:09171234567")
+        self.assertEqual([link["handle"] for link in settings.social_links()], ["flareinfinity", "@flare"])
+        catalog.update_landing("Org 2", "Head", "Intro")  # no contact given: contact left as is
+        self.assertEqual(settings.contact_email, "events@flare.ph")
+
     def test_authenticate(self):
         db.session.add(Admin(email="admin@example.com", password_hash=generate_password_hash("pw-123456")))
         db.session.commit()

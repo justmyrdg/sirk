@@ -74,6 +74,8 @@ For deployment, set a private `FIPCONNECT_SECRET_KEY`, keep debug mode off, and 
 
 The admin dashboard shows KPI cards (inquiries, items needing attention, upcoming bookings, conversion, expected and completed revenue), monthly charts, and a forecast built only from recorded data: expected revenue from confirmed bookings for the next 6 months, and an inquiry projection (average of the last 3 complete months, with their low–high range) that appears once there are 6 complete months of data. Charts use Chart.js 4.4.1, stored in `admin_static/vendor/` and served only on the admin host; each chart also has a text summary and a screen-reader table.
 
+The home page's **Get in touch** section (contact email, number, office address, office hours, and Facebook, Instagram, TikTok, YouTube and LinkedIn pages) is edited on the admin **Landing page** (`/landing`). Every field is optional and an empty one is hidden; the section is hidden while all are empty. Social links must be http(s) web addresses (`facebook.com/yourpage` is saved as `https://facebook.com/yourpage`).
+
 Pages are rendered on the server from the Jinja templates in `templates/`, and every form works without JavaScript except the face camera. Forms carry a CSRF token; success and error messages appear at the top of the page.
 
 ## Settings file (.env)
