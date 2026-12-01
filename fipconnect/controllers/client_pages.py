@@ -16,7 +16,7 @@ from fipconnect.services.security import SESSION_EXPIRED, is_admin_host
 
 bp = Blueprint("client_pages", __name__)
 
-INQUIRY_FIELDS = ("name", "email", "phone", "eventName", "eventDate", "venue",
+INQUIRY_FIELDS = ("name", "company", "email", "phone", "eventName", "eventDate", "venue",
                   "guests", "budget", "service", "notes")
 
 

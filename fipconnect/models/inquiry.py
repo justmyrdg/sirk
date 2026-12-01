@@ -13,6 +13,8 @@ class Inquiry(db.Model):
     id = db.Column(db.String(40), primary_key=True)
     reference = db.Column(db.String(20), nullable=False, unique=True)
     name = db.Column(db.String(120), nullable=False)
+    # FIP takes corporate events only; inquiries made before that have "".
+    company = db.Column(db.String(160), nullable=False, default="", server_default="")
     email = db.Column(db.String(160), nullable=False)
     phone = db.Column(db.String(40), nullable=False)
     event_name = db.Column(db.String(120), nullable=False)
@@ -35,6 +37,7 @@ class Inquiry(db.Model):
             "id": self.id,
             "reference": self.reference,
             "name": self.name,
+            "company": self.company,
             "email": self.email,
             "phone": self.phone,
             "eventName": self.event_name,

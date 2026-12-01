@@ -33,8 +33,9 @@ class RemarksTestCase(DatabaseTestCase):
         with patch.object(notifications, "notify_client") as self.submitted_notify:
             with patch.object(inquiries, "notify_client"):
                 self.inquiry = inquiries.submit_inquiry({
-                    "name": "Ana Cruz", "email": "ana@example.com", "phone": "09171234567",
-                    "eventName": "Garden Wedding", "eventDate": future(), "termsAccepted": True,
+                    "name": "Ana Cruz", "company": "Acme Corp",
+                    "email": "ana@example.com", "phone": "09171234567",
+                    "eventName": "Product Launch", "eventDate": future(), "termsAccepted": True,
                 })
         self.inquiry_id = self.inquiry.id
 

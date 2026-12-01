@@ -46,6 +46,12 @@ def _clean(data):
     required = ("name", "email", "phone", "eventName", "eventDate")
     if any(not isinstance(data.get(field), str) or not data[field].strip() for field in required):
         reject("Please provide your name, email, contact number, event type, and date.")
+    # Corporate events only: every inquiry names the company.
+    company = str(data.get("company") or "").strip()
+    if not company:
+        reject("We only take corporate events. Please enter your company name.")
+    if len(company) > 160:
+        reject("One or more inquiry fields exceed the allowed length.")
     name = data["name"].strip()
     email = data["email"].strip()
     phone = data["phone"].strip()
@@ -76,6 +82,7 @@ def _clean(data):
         reject("Budget must be a non-negative valid amount.")
     return {
         "name": name,
+        "company": company,
         "email": email,
         "phone": phone,
         "event_name": event_name,

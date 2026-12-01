@@ -17,6 +17,7 @@ def future(days=30):
 def inquiry_data(**overrides):
     data = {
         "name": "Test Client",
+        "company": "Acme Corp",
         "email": "test@example.com",
         "phone": "09171234567",
         "eventName": "Test Event",
@@ -163,6 +164,19 @@ class DomainTests(DatabaseTestCase):
         )
         inquiries.submit_inquiry(inquiry_data(eventDate=(today + timedelta(days=7)).isoformat()))
         self.assertEqual(Inquiry.query.count(), 1)
+
+    def test_only_companies_can_inquire(self):
+        message = "We only take corporate events. Please enter your company name."
+        for company in ("", "   ", None):
+            with self.subTest(company=repr(company)):
+                self.assert_rejected(lambda: inquiries.submit_inquiry(inquiry_data(company=company)), message, 400)
+        self.assert_rejected(
+            lambda: inquiries.submit_inquiry(inquiry_data(company="x" * 161)),
+            "One or more inquiry fields exceed the allowed length.", 400,
+        )
+        self.assertEqual(Inquiry.query.count(), 0)
+        inquiry = inquiries.submit_inquiry(inquiry_data(company="  Acme Corp  "))
+        self.assertEqual(inquiry.company, "Acme Corp")
 
     def test_lead_time_setting_is_respected(self):
         self.db_app.config["MIN_LEAD_DAYS"] = 14

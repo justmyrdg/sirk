@@ -2,6 +2,8 @@
 
 FIPConnect is a Flask web application for event inquiries, booking management, availability, and descriptive analytics. Clients do not create accounts; only the FIP administrator signs in.
 
+FIP takes **corporate events only**. Every inquiry must give a company name; the server refuses inquiries without one. Inquiries made before this rule have no company and show "No company given" in the admin.
+
 ## Project structure
 
 ```text

@@ -55,7 +55,7 @@ class ModelTests(DatabaseTestCase):
             data = db.session.get(Inquiry, "inq-1").to_dict()
         self.assertEqual(
             set(data),
-            {"id", "reference", "name", "email", "phone", "eventName", "eventDate",
+            {"id", "reference", "name", "company", "email", "phone", "eventName", "eventDate",
              "venue", "guests", "budget", "service", "notes", "status", "createdAt",
              "termsAccepted"},
         )
@@ -115,11 +115,11 @@ class ModelTests(DatabaseTestCase):
             with self.assertRaises(IntegrityError):
                 db.session.commit()
 
-    def test_seed_defaults_creates_three_services_and_landing(self):
+    def test_seed_defaults_creates_corporate_service_and_landing(self):
         with self.db_app.app_context():
             ids = [service.id for service in Service.query.order_by(Service.position)]
             landing = db.session.get(SiteSettings, 1)
-        self.assertEqual(ids, ["svc-wedding", "svc-corporate", "svc-social"])
+        self.assertEqual(ids, ["svc-corporate"])
         self.assertEqual(landing.organizer, "Flare Infinity Productions")
 
     def test_database_url_normalizes_render_scheme(self):

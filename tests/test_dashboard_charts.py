@@ -39,7 +39,7 @@ class SignedInAdminCase(DatabaseTestCase):
     def add_inquiry(self, event_name="Garden Wedding", event_date=None):
         with self.app.app_context():
             inquiries.submit_inquiry({
-                "name": "Test Client", "email": "test@example.com", "phone": "09171234567",
+                "name": "Test Client", "company": "Acme Corp", "email": "test@example.com", "phone": "09171234567",
                 "eventName": event_name,
                 "eventDate": (event_date or date.today() + timedelta(days=30)).isoformat(),
                 "termsAccepted": True,

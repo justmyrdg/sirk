@@ -11,6 +11,7 @@
 <section class="panel">
   <div class="modal-details">
     <strong>{{ inquiry.event_name }}</strong>
+    <span>{{ inquiry.company or "No company given" }}</span>
     <span>{{ inquiry.name }} · {{ inquiry.email }} · {{ inquiry.phone }}</span>
     <span>{{ inquiry.event_date | date_ph }} · {{ inquiry.venue or "Venue not provided" }}</span>
     <span>{{ (inquiry.guests ~ " guests") if inquiry.guests else "Guest count not provided" }} · {{ ((inquiry.budget | peso) ~ " budget") if inquiry.budget is not none else "Budget not provided" }}</span>

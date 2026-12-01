@@ -29,6 +29,7 @@ class ClientPageTests(DatabaseTestCase):
     def form(self, **overrides):
         data = {
             "name": "Test Client",
+            "company": "Acme Corp",
             "email": "test@example.com",
             "phone": "09171234567",
             "eventName": "Garden Wedding",
@@ -51,12 +52,12 @@ class ClientPageTests(DatabaseTestCase):
     def test_home_lists_active_services_and_landing(self):
         response, html = self.text("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Wedding Production", html)
-        self.assertIn("Your moments", html)
+        self.assertIn("Corporate Events", html)
+        self.assertIn("Corporate events", html)
         with self.app.app_context():
-            db.session.get(Service, "svc-social").active = False
+            db.session.get(Service, "svc-corporate").active = False
             db.session.commit()
-        self.assertNotIn("Social Celebrations", self.text("/")[1])
+        self.assertNotIn("Corporate Events", self.text("/")[1])
 
     def test_availability_marks_booked_and_links_free_days(self):
         booked = date.today() + timedelta(days=20)
@@ -111,6 +112,19 @@ class ClientPageTests(DatabaseTestCase):
         html = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 400)
         self.assertIn("Your session expired. Refresh the page and try again.", html)
+        self.assertIn('value="Test Client"', html)
+        with self.app.app_context():
+            self.assertEqual(Inquiry.query.count(), 0)
+
+    def test_inquiry_form_asks_for_company(self):
+        html = self.text("/inquire")[1]
+        self.assertRegex(html, r'name="company"[^>]*required')
+
+    def test_inquiry_without_company_is_refused_and_keeps_values(self):
+        response = self.post_inquiry(company="")
+        html = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("We only take corporate events. Please enter your company name.", html)
         self.assertIn('value="Test Client"', html)
         with self.app.app_context():
             self.assertEqual(Inquiry.query.count(), 0)

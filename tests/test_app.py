@@ -106,6 +106,7 @@ class FIPConnectAppTests(DatabaseTestCase):
             return inquiries.submit_inquiry(
                 {
                     "name": "Test Client",
+                    "company": "Acme Corp",
                     "email": "test@example.com",
                     "phone": "09171234567",
                     "eventName": "Test Event",

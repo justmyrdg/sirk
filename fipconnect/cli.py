@@ -84,6 +84,7 @@ def _inquiries(data):
             id=record_id,
             reference=record["reference"],
             name=record.get("name", ""),
+            company=record.get("company") or "",
             email=record.get("email", ""),
             phone=record.get("phone", ""),
             event_name=record.get("eventName", ""),

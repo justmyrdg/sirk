@@ -9,7 +9,7 @@
   <tbody>
   {% for item in items %}
     <tr>
-      <td><strong>{{ item.name }}</strong><br>{{ item.event_name }} · {{ item.email }}</td>
+      <td><strong>{{ item.company or item.name }}</strong><br>{% if item.company %}{{ item.name }} · {% endif %}{{ item.event_name }} · {{ item.email }}</td>
       <td>{{ item.event_date | date_ph }}</td>
       <td>{{ item.service or "—" }}</td>
       <td>{{ pill(item.status) }}</td>

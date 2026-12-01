@@ -50,7 +50,7 @@ class AdminWorkspaceTests(DatabaseTestCase):
     def inquiry(self, event_date=None, name="Garden Wedding"):
         with self.app.app_context():
             return inquiries.submit_inquiry({
-                "name": "Test Client", "email": "test@example.com", "phone": "09171234567",
+                "name": "Test Client", "company": "Acme Corp", "email": "test@example.com", "phone": "09171234567",
                 "eventName": name, "eventDate": event_date or future(), "termsAccepted": True,
             }).id
 
@@ -137,7 +137,7 @@ class AdminWorkspaceTests(DatabaseTestCase):
         self.assertNotIn("Photo Corner", self.html("/services")[1])
 
     def test_service_edit_error_keeps_typed_values(self):
-        response = self.post("/services/svc-wedding/edit", {"name": "Typed Name", "description": "x" * 241})
+        response = self.post("/services/svc-corporate/edit", {"name": "Typed Name", "description": "x" * 241})
         html = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 400)
         self.assertIn("Provide a service name and description within the allowed lengths.", html)
