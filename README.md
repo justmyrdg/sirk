@@ -151,6 +151,8 @@ Do not commit credentials to GitHub or share them in screenshots. For production
 
 ## Deploying on Render
 
+**Quickest:** `render.yaml` is a Render Blueprint. In Render choose **New → Blueprint**, pick this repository, and fill in the values it asks for (admin host, client URL, SMTP and SMS Gate). It creates the database and the web service in Singapore, generates `FIPCONNECT_SECRET_KEY` once, and deploys the `render-deploy` branch. Then add the two custom domains (step 4). The manual steps below do the same by hand.
+
 1. Create a **PostgreSQL** database on Render.
 2. Create a **Web Service** from the repository:
    - Build Command: `pip install -r requirements.txt && npm install && flask --app app db upgrade`
