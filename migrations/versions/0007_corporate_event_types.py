@@ -46,14 +46,19 @@ def upgrade():
             sa.text("DELETE FROM services WHERE id = 'svc-corporate' AND name = :name AND description = :description"),
             {"name": CORPORATE_NAME, "description": description},
         )
+    # Each parameter is used once, as a plain value: PostgreSQL refuses a
+    # parameter that is both selected and compared ("inconsistent types").
+    existing = set(connection.execute(sa.text("SELECT id FROM services")).scalars())
+    position = connection.execute(sa.text("SELECT COALESCE(MAX(position), -1) + 1 FROM services")).scalar()
     for service_id, name, description in EVENT_TYPES:
+        if service_id in existing:
+            continue
         connection.execute(
             sa.text("INSERT INTO services (id, name, description, active, position) "
-                    "SELECT :id, :name, :description, true, "
-                    "(SELECT COALESCE(MAX(position), -1) + 1 FROM services) "
-                    "WHERE NOT EXISTS (SELECT 1 FROM services WHERE id = :id)"),
-            {"id": service_id, "name": name, "description": description},
+                    "VALUES (:id, :name, :description, true, :position)"),
+            {"id": service_id, "name": name, "description": description, "position": position},
         )
+        position += 1
 
 
 def downgrade():
