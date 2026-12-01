@@ -42,6 +42,6 @@ DEFAULT_SERVICES = [
 
 DEFAULT_LANDING = {
     "organizer": "Flare Infinity Productions",
-    "headline": "Corporate events, delivered end to end.",
-    "intro": "Conferences, product launches, year-end parties, and company milestones: we plan, build, and run events for businesses.",
+    "headline": "Your moments, beautifully brought to life.",
+    "intro": "From the first idea to the final detail, our team helps make your event feel effortless and unforgettable.",
 }

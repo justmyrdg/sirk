@@ -54,7 +54,7 @@ class ClientPageTests(DatabaseTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("Conferences &amp; Seminars", html)
         self.assertIn("Year-End Parties", html)
-        self.assertIn("Corporate events", html)
+        self.assertIn("Your moments", html)
         with self.app.app_context():
             db.session.get(Service, "svc-launch").active = False
             db.session.commit()

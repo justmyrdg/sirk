@@ -24,12 +24,8 @@ OLD_SERVICES = {
 }
 OLD_CORPORATE = ("Corporate Events",
                  "Professional event coordination for teams, launches, and company milestones.")
-OLD_LANDING = ("Your moments, beautifully brought to life.",
-               "From the first idea to the final detail, our team helps make your event feel effortless and unforgettable.")
 
 NEW_CORPORATE_DESCRIPTION = "Conferences, product launches, year-end parties, and company milestones."
-NEW_LANDING = ("Corporate events, delivered end to end.",
-               "Conferences, product launches, year-end parties, and company milestones: we plan, build, and run events for businesses.")
 
 
 def upgrade():
@@ -49,15 +45,9 @@ def upgrade():
                 "WHERE id = 'svc-corporate' AND name = :name AND description = :old"),
         {"new": NEW_CORPORATE_DESCRIPTION, "name": OLD_CORPORATE[0], "old": OLD_CORPORATE[1]},
     )
-    connection.execute(
-        sa.text("UPDATE site_settings SET headline = :headline, intro = :intro "
-                "WHERE id = 1 AND headline = :old_headline AND intro = :old_intro"),
-        {"headline": NEW_LANDING[0], "intro": NEW_LANDING[1],
-         "old_headline": OLD_LANDING[0], "old_intro": OLD_LANDING[1]},
-    )
 
 
 def downgrade():
-    # The service and landing text changes are kept; only the columns go.
+    # The service changes are kept; only the column goes.
     with op.batch_alter_table('inquiries', schema=None) as batch_op:
         batch_op.drop_column('company')
