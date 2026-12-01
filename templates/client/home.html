@@ -32,17 +32,36 @@
   </div>
 </section>
 
-<section class="section">
-  <div class="section-heading"><div><span class="eyebrow">What we do</span><h2 class="serif">Corporate events.</h2></div><p>We plan and run corporate events, from the first brief to the last guest out.</p></div>
+{% set service_icons = {
+  "svc-conference": '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M7 9h6M7 12h10"/>',
+  "svc-launch": '<path d="M12 2.5c3 2 5 5.8 5 9.5l-2 3H9l-2-3c0-3.7 2-7.5 5-9.5z"/><circle cx="12" cy="9" r="1.6"/><path d="M9.5 15 8 19.5l2.5-1.2M14.5 15l1.5 4.5-2.5-1.2"/>',
+  "svc-yearend": '<path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z"/><path d="M18.5 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+  "svc-teambuilding": '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.2 14.2c2.7.4 4.8 2.8 4.8 5.8"/>',
+  "svc-awards": '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3.2 4M16 6h3a3 3 0 0 1-3.2 4M12 13v4M10 17h4M8.5 20h7"/>',
+  "svc-anniversary": '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z"/>',
+} %}
+{% set default_icon = '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>' %}
+<section class="section services-section">
+  <div class="section-heading"><div><span class="eyebrow">What we do</span><h2 class="serif">Corporate events, every format.</h2></div><p>From a half-day seminar to a company-wide year-end party, our team handles the planning, the production, and the day itself.</p></div>
   {% if services %}
-  <div class="service-grid">
+  <div class="service-grid service-grid-{{ [services | length, 3] | min }}">
     {% for service in services %}
-    <article class="service-card"><div class="service-icon">{{ ["✧", "▧", "❋"][loop.index0 % 3] }}</div><h3>{{ service.name }}</h3><p>{{ service.description }}</p></article>
+    <article class="service-card">
+      <div class="service-card-top"><div class="service-icon"><svg viewBox="0 0 24 24" aria-hidden="true">{{ service_icons.get(service.id, default_icon) | safe }}</svg></div><span class="service-number" aria-hidden="true">{{ "%02d" | format(loop.index) }}</span></div>
+      <h3>{{ service.name }}</h3>
+      <p>{{ service.description }}</p>
+      <a class="service-link" href="/inquire?service={{ service.name | urlencode }}">Inquire about this <span aria-hidden="true">→</span></a>
+    </article>
     {% endfor %}
   </div>
   {% else %}
   <div class="empty-state"><strong>Services coming soon</strong>Please check back for updates.</div>
   {% endif %}
+  <ol class="process-strip" aria-label="How it works">
+    <li><span class="process-step">1</span><div><strong>Share your brief</strong><p>Tell us the date, headcount, venue, and what the event should achieve.</p></div></li>
+    <li><span class="process-step">2</span><div><strong>Review the plan</strong><p>We send a concept, timeline, and budget for your team to approve.</p></div></li>
+    <li><span class="process-step">3</span><div><strong>We run the day</strong><p>Setup, program flow, and teardown are handled by the Flare team.</p></div></li>
+  </ol>
 </section>
 
 <section class="cta-band"><div><h2>Have a date in mind?</h2><p>Check availability and tell us about your company's event.</p></div><a class="button" href="/inquire">Plan your event →</a></section>

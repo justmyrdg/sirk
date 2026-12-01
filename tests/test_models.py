@@ -119,7 +119,7 @@ class ModelTests(DatabaseTestCase):
         with self.db_app.app_context():
             ids = [service.id for service in Service.query.order_by(Service.position)]
             landing = db.session.get(SiteSettings, 1)
-        self.assertEqual(ids, ["svc-corporate"])
+        self.assertEqual(ids, ["svc-conference", "svc-launch", "svc-yearend", "svc-teambuilding", "svc-awards", "svc-anniversary"])
         self.assertEqual(landing.organizer, "Flare Infinity Productions")
 
     def test_database_url_normalizes_render_scheme(self):

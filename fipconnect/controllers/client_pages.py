@@ -68,7 +68,8 @@ def inquiry_form(values, error=None, status=200):
 @bp.get("/inquire")
 @client_host_only
 def inquire():
-    return inquiry_form({"eventDate": request.args.get("date", "")})
+    # "Inquire about this" on a home page service card preselects that service.
+    return inquiry_form({"eventDate": request.args.get("date", ""), "service": request.args.get("service", "")})
 
 
 @bp.post("/inquire")

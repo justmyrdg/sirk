@@ -52,12 +52,13 @@ class ClientPageTests(DatabaseTestCase):
     def test_home_lists_active_services_and_landing(self):
         response, html = self.text("/")
         self.assertEqual(response.status_code, 200)
-        self.assertIn("Corporate Events", html)
+        self.assertIn("Conferences &amp; Seminars", html)
+        self.assertIn("Year-End Parties", html)
         self.assertIn("Corporate events", html)
         with self.app.app_context():
-            db.session.get(Service, "svc-corporate").active = False
+            db.session.get(Service, "svc-launch").active = False
             db.session.commit()
-        self.assertNotIn("Corporate Events", self.text("/")[1])
+        self.assertNotIn("Product Launches", self.text("/")[1])
 
     def test_availability_marks_booked_and_links_free_days(self):
         booked = date.today() + timedelta(days=20)
@@ -115,6 +116,12 @@ class ClientPageTests(DatabaseTestCase):
         self.assertIn('value="Test Client"', html)
         with self.app.app_context():
             self.assertEqual(Inquiry.query.count(), 0)
+
+    def test_service_card_link_preselects_service(self):
+        html = self.text("/")[1]
+        self.assertIn('href="/inquire?service=Product%20Launches"', html)
+        form = self.text("/inquire?service=Product%20Launches")[1]
+        self.assertIn('<option value="Product Launches" selected>', form)
 
     def test_inquiry_form_asks_for_company(self):
         html = self.text("/inquire")[1]

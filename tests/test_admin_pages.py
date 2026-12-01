@@ -137,7 +137,7 @@ class AdminWorkspaceTests(DatabaseTestCase):
         self.assertNotIn("Photo Corner", self.html("/services")[1])
 
     def test_service_edit_error_keeps_typed_values(self):
-        response = self.post("/services/svc-corporate/edit", {"name": "Typed Name", "description": "x" * 241})
+        response = self.post("/services/svc-conference/edit", {"name": "Typed Name", "description": "x" * 241})
         html = response.get_data(as_text=True)
         self.assertEqual(response.status_code, 400)
         self.assertIn("Provide a service name and description within the allowed lengths.", html)
