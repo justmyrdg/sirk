@@ -42,6 +42,8 @@ def upgrade():
             sa.text("DELETE FROM services WHERE id = :id AND name = :name AND description = :description"),
             {"id": service_id, "name": name, "description": description},
         )
+    # Edited copies are kept for the admin to review, but hidden from the site.
+    connection.execute(sa.text("UPDATE services SET active = false WHERE id IN ('svc-wedding', 'svc-social')"))
     connection.execute(
         sa.text("UPDATE services SET description = :new, position = 0 "
                 "WHERE id = 'svc-corporate' AND name = :name AND description = :old"),
