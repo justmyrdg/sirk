@@ -1,38 +1,36 @@
-# Render Blueprint: creates the PostgreSQL database and the web service.
-# In Render: New > Blueprint > pick this repository and branch.
-# Values marked `sync: false` are asked for once when the Blueprint is created.
+# Render Blueprint, free plans: one database and two web services that share it.
+#   flare-fipconnect        the client site  (https://flare-fipconnect.onrender.com)
+#   flare-fipconnect-admin  the admin site   (https://flare-fipconnect-admin.onrender.com)
+# The app tells the two sites apart by their address (FIP_ADMIN_HOST), so without
+# a custom domain each site needs its own service.
+# In Render: New > Blueprint > pick this repository. Values marked `sync: false`
+# are asked for once when the Blueprint is created.
+#
+# If Render gives a service a different .onrender.com address than above (the
+# name was taken), change FIP_ADMIN_HOST / FIP_CLIENT_URL in the "fipconnect-shared"
+# environment group to the real addresses and redeploy both services.
+
 databases:
   - name: fipconnect-db
     databaseName: fipconnect
     user: fipconnect
+    plan: free
     region: singapore          # closest Render region to the Philippines
 
-services:
-  - type: web
-    name: fipconnect
-    runtime: python
-    region: singapore          # same region as the database
-    plan: starter              # face recognition needs more memory than the free plan offers
-    branch: render-deploy
-    buildCommand: pip install -r requirements.txt && npm install && flask --app app db upgrade
-    startCommand: gunicorn --workers 2 --threads 4 --bind 0.0.0.0:$PORT app:app
-    healthCheckPath: /
+envVarGroups:
+  - name: fipconnect-shared
     envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: fipconnect-db
-          property: connectionString
       - key: PYTHON_VERSION
         value: 3.12.0
-      # Generated once when the Blueprint is created. Never change it:
-      # saved faces can only be read with the same key.
+      # Generated once. Never change it: saved faces can only be read with the same key.
       - key: FIPCONNECT_SECRET_KEY
         generateValue: true
-      # Sites: e.g. admin.yoursite.com and https://yoursite.com
       - key: FIP_ADMIN_HOST
-        sync: false
+        value: flare-fipconnect-admin.onrender.com
       - key: FIP_CLIENT_URL
-        sync: false
+        value: https://flare-fipconnect.onrender.com
+      - key: FIP_MIN_LEAD_DAYS
+        value: "7"
       # Email (SMTP)
       - key: FIP_SMTP_HOST
         value: smtp.gmail.com
@@ -51,5 +49,41 @@ services:
         sync: false
       - key: SMSGATE_PASSWORD
         sync: false
-      - key: FIP_MIN_LEAD_DAYS
-        value: "7"
+
+services:
+  - type: web
+    name: flare-fipconnect
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    # Migrations run here only; the admin service uses the same database.
+    buildCommand: pip install -r requirements.txt && flask --app app db upgrade
+    startCommand: gunicorn --workers 1 --threads 4 --bind 0.0.0.0:$PORT app:app
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fipconnect-db
+          property: connectionString
+      - fromGroup: fipconnect-shared
+
+  - type: web
+    name: flare-fipconnect-admin
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    # npm install: the face recognition service runs on the admin site only.
+    buildCommand: pip install -r requirements.txt && npm install
+    # One worker keeps memory inside the free plan's limit (face models are large).
+    startCommand: gunicorn --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT app:app
+    # Not /login: the health check may not use the admin address, and admin pages
+    # answer 404 on any other address. "/" always answers.
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: fipconnect-db
+          property: connectionString
+      - fromGroup: fipconnect-shared

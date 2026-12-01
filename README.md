@@ -151,7 +151,7 @@ Do not commit credentials to GitHub or share them in screenshots. For production
 
 ## Deploying on Render
 
-**Quickest:** `render.yaml` is a Render Blueprint. In Render choose **New → Blueprint**, pick this repository, and fill in the values it asks for (admin host, client URL, SMTP and SMS Gate). It creates the database and the web service in Singapore, generates `FIPCONNECT_SECRET_KEY` once, and deploys the `render-deploy` branch. Then add the two custom domains (step 4). The manual steps below do the same by hand.
+**Quickest (free plans):** `render.yaml` is a Render Blueprint. In Render choose **New → Blueprint**, pick this repository, and fill in the SMTP and SMS Gate values it asks for. It creates a free database and two free web services from `main` in Singapore: `flare-fipconnect` (client site) and `flare-fipconnect-admin` (admin site), because without a custom domain each site needs its own address. Shared settings, including a `FIPCONNECT_SECRET_KEY` generated once, are in the `fipconnect-shared` environment group; if Render gives either service a different `.onrender.com` address, update `FIP_ADMIN_HOST` / `FIP_CLIENT_URL` there and redeploy. Free services sleep when idle (the first visit after that is slow), and Render's free database is time-limited, so check Render's current free-tier terms.
 
 1. Create a **PostgreSQL** database on Render.
 2. Create a **Web Service** from the repository:
