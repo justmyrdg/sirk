@@ -9,15 +9,19 @@ depends_on = None
 
 
 def upgrade():
-    with op.batch_alter_table("inquiries") as table:
-        table.add_column(sa.Column("event_time", sa.Time()))
-        table.add_column(sa.Column("program_photo", sa.LargeBinary()))
-        table.add_column(sa.Column("payment_due", sa.Date()))
-        table.add_column(sa.Column("payment_revision", sa.Integer(), nullable=False, server_default="0"))
-        for kind in ("deposit", "final"):
-            table.add_column(sa.Column(f"{kind}_amount", sa.Numeric(14, 2)))
-            table.add_column(sa.Column(f"{kind}_date", sa.Date()))
-            table.create_index(f"ix_inquiries_{kind}_date", [f"{kind}_date"])
+    # Some databases at revision 0008 already have event or payment details.
+    for column in (
+        sa.Column("event_time", sa.Time()),
+        sa.Column("program_photo", sa.LargeBinary()),
+        sa.Column("payment_due", sa.Date()),
+        sa.Column("payment_revision", sa.Integer(), nullable=False, server_default="0"),
+    ):
+        op.add_column("inquiries", column, if_not_exists=True)
+    for kind in ("deposit", "final"):
+        date_column = f"{kind}_date"
+        op.add_column("inquiries", sa.Column(f"{kind}_amount", sa.Numeric(14, 2)), if_not_exists=True)
+        op.add_column("inquiries", sa.Column(date_column, sa.Date()), if_not_exists=True)
+        op.create_index(f"ix_inquiries_{date_column}", "inquiries", [date_column], if_not_exists=True)
 
 
 def downgrade():

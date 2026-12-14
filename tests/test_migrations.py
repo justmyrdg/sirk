@@ -1,4 +1,5 @@
 import unittest
+from datetime import time
 
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
@@ -43,3 +44,26 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(diff, [])
         self.assertEqual(services, DEFAULT_SERVICES)
         self.assertEqual(landing, DEFAULT_LANDING)
+
+    def test_upgrade_preserves_existing_event_details(self):
+        drop_everything(self.app)
+        with self.app.app_context():
+            upgrade(revision="0008")
+            with db.engine.begin() as connection:
+                connection.execute(text("ALTER TABLE inquiries ADD COLUMN event_time TIME"))
+                connection.execute(text("ALTER TABLE inquiries ADD COLUMN deposit_date DATE"))
+                connection.execute(text("CREATE INDEX ix_inquiries_deposit_date ON inquiries (deposit_date)"))
+                connection.execute(text("""
+                    INSERT INTO inquiries (id, reference, name, email, phone, event_name,
+                        event_date, event_time, venue, service, notes, status, terms_accepted, created_at)
+                    VALUES ('existing', 'FIP-EXISTING', 'Client', 'client@example.com', '',
+                        'Conference', CURRENT_DATE, '09:30', '', '', '', 'Submitted', true, CURRENT_TIMESTAMP)
+                """))
+
+            upgrade()
+            with db.engine.connect() as connection:
+                row = connection.execute(text(
+                    "SELECT event_time, payment_revision FROM inquiries WHERE id = 'existing'"
+                )).one()
+                self.assertEqual(tuple(row), (time(9, 30), 0))
+                self.assertEqual(compare_metadata(MigrationContext.configure(connection), db.metadata), [])
