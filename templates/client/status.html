@@ -12,6 +12,10 @@
     <div class="status-result" aria-live="polite">
       {% if inquiry %}
       <div class="notice notice-success"><strong>{{ inquiry.event_name }}</strong>{% if inquiry.company %}<br>{{ inquiry.company }}{% endif %}<br>Status: {{ pill(inquiry.status) }}<br>Requested date: {{ inquiry.event_date | date_ph }}<br>Submitted: {{ when(inquiry.created_at) }}<br><span class="field-hint">The FIP team will contact you using the details provided in your inquiry.</span></div>
+      {% if inquiry.event_time %}<p>Requested start time: {{ inquiry.event_time | time_ph }} (Philippine time)</p>{% endif %}
+      {% if inquiry.payment_revision %}
+      <p>Payment status: <strong>{{ inquiry.payment_status }}</strong>{% if inquiry.deposit_amount %}<br>Down payment received: {{ inquiry.deposit_amount | peso }}{% endif %}{% if inquiry.payment_due and not inquiry.final_date %}<br>Full payment due: {{ inquiry.payment_due | date_ph }}{% endif %}</p>
+      {% endif %}
       <h2 class="status-timeline-title">Updates from the FIP team</h2>
       {% include "partials/inquiry_timeline.html" %}
       {% elif error %}

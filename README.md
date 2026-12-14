@@ -4,6 +4,14 @@ FIPConnect is a Flask web application for event inquiries, booking management, a
 
 FIP takes **corporate events only**. Every inquiry must give a company name; the server refuses inquiries without one. Inquiries made before this rule have no company and show "No company given" in the admin.
 
+## Event and payment tracking
+
+Clients can include an event start time in Philippine time and a program-flow photo (JPG or PNG, up to 1.5 MB). The admin can open the photo from the inquiry or upcoming event. Approving a booking still reserves its entire date.
+
+In **Inquiries → Review → Payment record**, the admin records offline down payments and final payments, their receipt dates, and the full-payment deadline. The dashboard's date filter totals those receipts and shows inquiries submitted on that Philippine date. The completed-event revenue chart uses the amount entered when a booking is marked complete. Older records need dated receipts before they contribute to daily income.
+
+The dashboard also lists upcoming events, outstanding payment deadlines, follow-ups, demand by event type, and booking cancellations. Under **Inventory**, enter equipment on hand and assign quantities to confirmed events to see shortages for each event.
+
 ## Project structure
 
 ```text

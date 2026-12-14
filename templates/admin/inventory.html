@@ -1,0 +1,34 @@
+{% extends "admin/layout.html" %}
+{% from "partials/admin_tables.html" import csrf_field %}
+{% from "partials/equipment_needs.html" import equipment_table %}
+{% block page_title %}Inventory{% endblock %}
+{% block content %}
+<div class="admin-heading"><h1>Equipment inventory</h1></div>
+<section class="panel">
+  <div class="panel-header"><h2>Stock on hand</h2></div>
+  {% if items %}<div class="table-scroll"><table><thead><tr><th>Equipment</th><th>Available</th></tr></thead>
+  <tbody>{% for item in items %}<tr><td>{{ item.name }}</td><td>{{ item.available }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+  <form class="inline-form" action="/inventory/stock" method="post">
+    {{ csrf_field() }}
+    <label>Equipment name <input name="name" list="stock-names" required maxlength="100"></label>
+    <datalist id="stock-names">{% for item in items %}<option value="{{ item.name }}">{% endfor %}</datalist>
+    <label>Quantity on hand <input name="available" type="number" min="0" step="1" required></label>
+    <button class="button button-small">Save stock</button>
+  </form>
+</section>
+<section class="panel">
+  <div class="panel-header"><h2>Event equipment needs</h2></div>
+  {{ equipment_table(needs) }}
+  {% if bookings and items %}
+  <form class="form-grid" action="/inventory/needs" method="post">
+    {{ csrf_field() }}
+    <label class="field">Confirmed event <select name="booking_id" required>{% for booking in bookings %}
+      <option value="{{ booking.id }}">{{ booking.date | date_ph }} · {{ booking.event_name }}</option>{% endfor %}</select></label>
+    <label class="field">Equipment <select name="equipment_id" required>{% for item in items %}
+      <option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}</select></label>
+    <label class="field">Quantity needed <input name="quantity" type="number" min="0" step="1" required><small>Enter zero to remove this requirement.</small></label>
+    <button class="button button-small">Save requirement</button>
+  </form>
+  {% else %}<p class="field-hint">Add stock and confirm an upcoming booking to assign equipment.</p>{% endif %}
+</section>
+{% endblock %}

@@ -1,6 +1,6 @@
 """Template helpers (the "V" in MVC): filters and globals for Jinja pages."""
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, time, timezone
 from decimal import Decimal
 
 from fipconnect.services.metrics import PH_TIME, local_today
@@ -46,7 +46,7 @@ def date_long(value):
 
 def time_ph(value):
     """3:42 PM (Philippine time); empty for plain dates."""
-    moment = ph_datetime(value)
+    moment = value if isinstance(value, time) else ph_datetime(value)
     if moment is None:
         return ""
     hour = moment.hour % 12 or 12

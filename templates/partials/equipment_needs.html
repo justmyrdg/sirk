@@ -1,0 +1,14 @@
+{% macro equipment_table(needs) %}
+{% if needs %}
+<div class="table-scroll"><table>
+  <thead><tr><th>Event</th><th>Equipment</th><th>Needed</th><th>Available</th><th>Shortage</th></tr></thead>
+  <tbody>
+  {% for booking, item, needed in needs %}
+    <tr><td>{{ booking.event_name }}<br><small>{{ booking.date | date_ph }}</small></td><td>{{ item.name }}</td>
+      <td>{{ needed }}</td><td>{{ item.available }}</td>
+      <td>{% if needed > item.available %}<strong>Short {{ needed - item.available }}</strong>{% else %}Covered{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p>No equipment requirements recorded for upcoming bookings.</p>{% endif %}
+{% endmacro %}

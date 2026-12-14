@@ -13,10 +13,11 @@
     <strong>{{ inquiry.event_name }}</strong>
     <span>{{ inquiry.company or "No company given" }}</span>
     <span>{{ inquiry.name }} · {{ inquiry.email }} · {{ inquiry.phone }}</span>
-    <span>{{ inquiry.event_date | date_ph }} · {{ inquiry.venue or "Venue not provided" }}</span>
+    <span>{{ inquiry.event_date | date_ph }} {% if inquiry.event_time %}at {{ inquiry.event_time | time_ph }}{% endif %} · {{ inquiry.venue or "Venue not provided" }}</span>
     <span>{{ (inquiry.guests ~ " guests") if inquiry.guests else "Guest count not provided" }} · {{ ((inquiry.budget | peso) ~ " budget") if inquiry.budget is not none else "Budget not provided" }}</span>
     <span>{{ inquiry.service or "No service selected" }}</span>
     {% if inquiry.notes %}<p>{{ inquiry.notes }}</p>{% endif %}
+    {% if inquiry.has_program_photo %}<a class="text-link" href="{{ url_for('workspace_pages.inquiry_photo', inquiry_id=inquiry.id) }}">View program-flow photo</a>{% endif %}
   </div>
   <form method="post" action="/inquiries/{{ inquiry.id }}">
     {{ csrf_field() }}
@@ -30,6 +31,27 @@
       <span class="field-hint" id="review-remark-hint">The client sees this on the status page and in the email/SMS. Saving a remark notifies the client even if the status stays the same.</span></div>
     <p class="field-hint">Approving confirms the booking and marks the date unavailable. The client is notified by email/SMS when those are set up.</p>
     <div class="modal-actions"><a class="button button-quiet" href="/inquiries">Cancel</a><button class="button">Save status</button></div>
+  </form>
+</section>
+<section class="panel" style="margin-top:18px">
+  <div class="panel-header"><h2 id="payment-record">Payment record</h2></div>
+  <p class="field-hint">Record payments received offline. Enter each receipt on the date you received it.</p>
+  <form class="form-grid" method="post" action="/inquiries/{{ inquiry.id }}/payments">
+    {{ csrf_field() }}
+    <input type="hidden" name="payment_revision" value="{{ payment.payment_revision }}">
+    <div class="field"><label for="payment-status">Payment status</label>
+      <select id="payment-status" name="payment_status" required>
+        {% if payment.payment_status == "Unrecorded" %}<option value="" selected>Choose status</option>{% endif %}
+        {% for state in ("Not paid", "Down payment received", "Fully paid") %}<option {% if payment.payment_status == state %}selected{% endif %}>{{ state }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label for="payment-due">Full payment due</label><input id="payment-due" name="payment_due" type="date" value="{{ payment.payment_due or '' }}"></div>
+    {% for kind, label in (("deposit", "Down payment"), ("final", "Final payment")) %}
+      <div class="field"><label for="{{ kind }}-amount">{{ label }} amount (₱)</label><input id="{{ kind }}-amount" name="{{ kind }}_amount" type="number" min="0.01" max="1000000000" step="0.01" value="{{ payment[kind ~ '_amount'] or '' }}"></div>
+      <div class="field"><label for="{{ kind }}-date">{{ label }} received on</label><input id="{{ kind }}-date" name="{{ kind }}_date" type="date" max="{{ today().isoformat() }}" value="{{ payment[kind ~ '_date'] or '' }}"></div>
+    {% endfor %}
+    <p class="field-hint field-wide">For a fully paid event, enter the final amount received after any down payment. For a single payment, enter the whole amount as the final payment.</p>
+    <button class="button" type="submit">Save payment record</button>
   </form>
 </section>
 <section class="panel" style="margin-top:18px">

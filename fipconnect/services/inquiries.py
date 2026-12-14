@@ -3,7 +3,10 @@
 import math
 import re
 import secrets
-from datetime import date, timedelta
+from datetime import date, time, timedelta
+from io import BytesIO
+
+from PIL import Image, ImageOps
 
 from flask import current_app
 
@@ -57,6 +60,9 @@ def _clean(data):
     phone = data["phone"].strip()
     event_name = data["eventName"].strip()
     event_date = parse_date(data["eventDate"].strip())
+    start = data.get("eventTime") or ""
+    if not isinstance(start, str) or (start and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", start)):
+        reject("Enter a valid event start time.")
     if len(name) > 120 or len(email) > 160 or len(phone) > 40 or len(event_name) > 120:
         reject("One or more inquiry fields exceed the allowed length.")
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
@@ -87,6 +93,7 @@ def _clean(data):
         "phone": phone,
         "event_name": event_name,
         "event_date": event_date,
+        "event_time": time.fromisoformat(start) if start else None,
         "venue": str(data.get("venue") or "").strip(),
         "guests": guests,
         "budget": as_decimal(budget),
@@ -96,8 +103,32 @@ def _clean(data):
     }
 
 
-def submit_inquiry(data):
+def program_photo(upload):
+    if not upload or not upload.filename:
+        return None
+    raw = upload.read(1_500_001)
+    if len(raw) > 1_500_000:
+        reject("Choose a program-flow photo of 1.5 MB or smaller.")
+    try:
+        with Image.open(BytesIO(raw), formats=("JPEG", "PNG")) as photo:
+            if photo.width * photo.height > 20_000_000:
+                reject("Choose a program-flow photo under 20 megapixels.")
+            photo = ImageOps.exif_transpose(photo)
+            photo.thumbnail((3000, 3000))
+            if photo.mode in ("RGBA", "LA") or "transparency" in photo.info:
+                rgba = photo.convert("RGBA")
+                photo = Image.new("RGB", rgba.size, "white")
+                photo.paste(rgba, mask=rgba.getchannel("A"))
+            output = BytesIO()
+            photo.convert("RGB").save(output, format="JPEG", quality=90)
+            return output.getvalue()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        reject("Choose a readable JPG or PNG program-flow photo.")
+
+
+def submit_inquiry(data, upload=None):
     fields = _clean(data)
+    fields["program_photo"] = program_photo(upload)
     for attempt in range(REFERENCE_ATTEMPTS):
         lock_date(fields["event_date"])
         if is_unavailable(fields["event_date"]):

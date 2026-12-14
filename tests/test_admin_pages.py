@@ -1,9 +1,12 @@
 import re
 from datetime import date, timedelta
+from io import BytesIO
 from unittest.mock import patch
 
+from PIL import Image
+
 from fipconnect.extensions import db
-from fipconnect.models import Block, Booking, Inquiry, Service, SiteSettings
+from fipconnect.models import Block, Booking, Equipment, Inquiry, Service, SiteSettings
 from fipconnect.services import face, inquiries
 from tests.base import DatabaseTestCase
 
@@ -58,6 +61,55 @@ class AdminWorkspaceTests(DatabaseTestCase):
         return self.post(f"/inquiries/{inquiry_id}", {"status": "Approved", "expectedRevenue": revenue})
 
     # -- tests ------------------------------------------------------------------
+    def test_payment_dates_and_corrections_on_dashboard(self):
+        inquiry_id = self.inquiry()
+        path = f"/inquiries/{inquiry_id}/payments"
+        day = date.today()
+        earlier = (day - timedelta(days=3)).isoformat()
+        form = {"payment_status": "Down payment received", "deposit_amount": "525.75",
+                "deposit_date": earlier, "payment_due": future(), "payment_revision": "1"}
+        self.assertEqual(self.post(path, form).status_code, 303)
+        self.assertEqual(self.post(path, form).status_code, 409)
+        self.assertIn("Down payment received", self.html("/")[1])
+        form.update(payment_status="Fully paid", final_amount="1474.25", final_date=day.isoformat(), payment_revision="2")
+        self.assertEqual(self.post(path, form).status_code, 303)
+        self.assertIn("<strong>₱525.75</strong>", self.html("/?income_date=" + earlier)[1])
+        html = self.html("/?income_date=" + day.isoformat())[1]
+        self.assertIn("<strong>₱1,474.25</strong>", html)
+        self.assertIn("No outstanding payment deadlines", html)
+        form.update(final_amount="NaN", payment_revision="3")
+        self.assertEqual(self.post(path, form).status_code, 400)
+        self.assertIn("<strong>₱1,474.25</strong>", self.html("/?income_date=" + day.isoformat())[1])
+
+    def test_program_photo_time_and_equipment_on_confirmed_event(self):
+        photo = BytesIO()
+        Image.new("RGB", (24, 12), "white").save(photo, "PNG")
+        photo.seek(0)
+        csrf = csrf_from(self.client.get("/inquire").get_data(as_text=True))
+        response = self.client.post("/inquire", data={
+            "csrf_token": csrf, "company": "Acme Corp", "name": "E. Cruz", "email": "e@example.com",
+            "phone": "09171234567", "eventName": "Annual conference", "eventDate": future(12),
+            "eventTime": "14:30", "programPhoto": (photo, "flow.png"), "terms": "on",
+            "guests": "150", "service": "Conferences & Seminars",
+        })
+        self.assertEqual(response.status_code, 303)
+        with self.app.app_context():
+            inquiry_id = Inquiry.query.one().id
+        self.assertEqual(self.approve(inquiry_id).status_code, 303)
+        photo_path = f"/inquiries/{inquiry_id}/program-photo"
+        self.assertEqual(self.get(photo_path).mimetype, "image/jpeg")
+        self.assertEqual(self.client.get(photo_path).status_code, 404)
+        self.assertIn("2:30 PM", self.html("/schedule")[1])
+        self.assertEqual(self.post("/inventory/stock", {"name": "Microphone", "available": 3}).status_code, 303)
+        with self.app.app_context():
+            form = {"booking_id": Booking.query.one().id, "equipment_id": Equipment.query.one().id, "quantity": 5}
+        self.assertEqual(self.post("/inventory/needs", form).status_code, 303)
+        html = self.html("/")[1]
+        for value in (photo_path, "2:30 PM", "Microphone", "Short 2", "Conferences &amp; Seminars", ">150<"):
+            self.assertIn(value, html)
+        self.assertEqual(self.post("/inventory/needs", {**form, "quantity": 0}).status_code, 303)
+        self.assertNotIn("Short 2", self.html("/")[1])
+
     def test_dashboard_shows_stats_and_recent(self):
         self.inquiry(name="Garden Wedding")
         self.inquiry(name="Company Launch", event_date=future(60))

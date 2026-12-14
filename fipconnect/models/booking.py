@@ -27,6 +27,7 @@ class Booking(db.Model):
     status = db.Column(db.String(16), nullable=False, default="Confirmed")
     expected_revenue = db.Column(db.Numeric(14, 2), nullable=False, default=0)
     actual_revenue = db.Column(db.Numeric(14, 2))
+    inquiry = db.relationship("Inquiry")
 
     def to_dict(self):
         return {

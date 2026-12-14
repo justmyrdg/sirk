@@ -3,6 +3,7 @@ from fipconnect.models.admin import Admin
 from fipconnect.models.block import Block
 from fipconnect.models.booking import Booking
 from fipconnect.models.defaults import DEFAULT_LANDING, DEFAULT_SERVICES
+from fipconnect.models.equipment import Equipment, EquipmentNeed
 from fipconnect.models.inquiry import Inquiry
 from fipconnect.models.inquiry_update import InquiryUpdate
 from fipconnect.models.pending_registration import PendingRegistration
@@ -21,4 +22,5 @@ __all__ = [
     "Admin", "Block", "Booking", "Inquiry", "InquiryUpdate", "PendingRegistration", "Service", "SiteSettings",
     "STATUSES", "PENDING_STATUSES", "BOOKING_STATUSES",
     "DEFAULT_LANDING", "DEFAULT_SERVICES", "seed_defaults",
+    "Equipment", "EquipmentNeed",
 ]
