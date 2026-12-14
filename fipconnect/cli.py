@@ -90,6 +90,7 @@ def _inquiries(data):
             phone=record.get("phone", ""),
             event_name=record.get("eventName", ""),
             event_date=_parse_date(record.get("eventDate"), "Inquiry", record_id),
+            payment_revision=0,  # Legacy imports have no dated payment records.
             venue=record.get("venue") or "",
             guests=record.get("guests"),
             budget=_money(record.get("budget"), "Inquiry", record_id),

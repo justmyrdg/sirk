@@ -17,7 +17,7 @@ from fipconnect.services.security import SESSION_EXPIRED, is_admin_host
 bp = Blueprint("client_pages", __name__)
 
 INQUIRY_FIELDS = ("name", "company", "email", "phone", "eventName", "eventDate", "venue",
-                  "guests", "budget", "service", "notes")
+                  "eventTime", "guests", "budget", "service", "notes")
 
 
 def client_host_only(view):
@@ -80,7 +80,8 @@ def submit_inquiry():
     if g.get("csrf_failed"):
         return inquiry_form(values, SESSION_EXPIRED, 400)
     try:
-        inquiry = inquiries.submit_inquiry({**values, "termsAccepted": values["terms"]})
+        inquiry = inquiries.submit_inquiry({**values, "termsAccepted": values["terms"]},
+                                           request.files.get("programPhoto"))
     except ValidationError as error:
         return inquiry_form(values, error.message, error.status)
     flash(inquiry.reference, "reference")

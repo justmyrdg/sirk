@@ -4,8 +4,11 @@ Pure functions over model rows (anything with the model's attribute names),
 so they are easy to test with fixed dates. Months are "YYYY-MM" strings.
 """
 
+from collections import defaultdict
+from bisect import bisect_right
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from statistics import median
 
 from fipconnect.models import PENDING_STATUSES
 
@@ -67,6 +70,47 @@ def _conversion(inquiries, bookings):
     }
     converted = sum(item.status == "Approved" or item.id in booked_ids for item in resolved)
     return round(converted / len(resolved) * 100)
+
+
+def dashboard_operations(inquiries, bookings, today, selected_day):
+    groups = defaultdict(list)
+    for inquiry in inquiries:
+        groups[inquiry.service or "Unspecified"].append(inquiry)
+    demand = []
+    sizes = []
+    for name, rows in sorted(groups.items(), key=lambda pair: (-len(pair[1]), pair[0])):
+        guests = [row.guests for row in rows if row.guests is not None]
+        demand.append((name, len(rows), median(guests) if guests else None))
+        bands = [0, 0, 0, 0]
+        for count in guests:
+            bands[bisect_right((50, 100, 200), count)] += 1
+        sizes.append((name, bands, len(rows) - len(guests)))
+
+    by_id = {item.id: item for item in inquiries}
+    cancellations = defaultdict(int)
+    booking_counts = defaultdict(int)
+    for booking in bookings:
+        inquiry = by_id.get(booking.inquiry_id)
+        category = inquiry.service if inquiry and inquiry.service else "Unspecified"
+        booking_counts[category] += 1
+        cancellations[category] += booking.status == "Cancelled"
+
+    deposits = finals = Decimal(0)
+    new_inquiries = []
+    if selected_day:
+        deposits = sum((item.deposit_amount for item in inquiries if item.deposit_date == selected_day), Decimal(0))
+        finals = sum((item.final_amount for item in inquiries if item.final_date == selected_day), Decimal(0))
+        new_inquiries = [item for item in inquiries if _created_day(item) == selected_day]
+    return {
+        "deposits": deposits, "finals": finals, "income": deposits + finals,
+        "demand": demand, "sizes": sizes, "new_inquiries": new_inquiries,
+        "planning_complete": sum(item.guests is not None and item.budget is not None for item in inquiries),
+        "pending": [item for item in reversed(inquiries) if item.status in PENDING_STATUSES],
+        "deadlines": sorted((item for item in inquiries if item.payment_due and not item.final_date
+                             and item.status not in {"Cancelled", "Declined"}), key=lambda item: item.payment_due),
+        "upcoming": [item for item in bookings if item.status == "Confirmed" and today <= item.date < today + timedelta(days=30)],
+        "cancellations": [(name, cancellations[name], booking_counts[name]) for name in sorted(booking_counts)],
+    }
 
 
 def kpis(inquiries, bookings, today):

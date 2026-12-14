@@ -3,14 +3,15 @@ analytics, landing page. Admin host only, signed-in admins only."""
 
 from datetime import date
 
-from flask import Blueprint, abort, flash, g, redirect, request
+from flask import Blueprint, Response, abort, flash, g, redirect, request
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from fipconnect.controllers.admin_pages import admin_page
 from fipconnect.extensions import db
-from fipconnect.models import STATUSES, Block, Booking, Inquiry, Service, SiteSettings
+from fipconnect.models import STATUSES, Block, Booking, Equipment, Inquiry, Service, SiteSettings
 from fipconnect.models.site_settings import CONTACT_FIELDS, SOCIAL_NETWORKS
-from fipconnect.services import catalog, inquiries, metrics, schedule
+from fipconnect.services import catalog, inquiries, inventory, metrics, payments, schedule
 from fipconnect.services.analytics import analytics
 from fipconnect.services.calendar import calendar_weeks, month_from_param, shift_month
 from fipconnect.services.errors import ValidationError
@@ -62,6 +63,7 @@ def dashboard():
     inquiry_rows = all_inquiries()
     booking_rows = all_bookings()
     today = metrics.local_today()
+    selected_day = inquiries.parse_date(request.args.get("income_date", today.isoformat()))
     per_month = metrics.inquiries_per_month(inquiry_rows, today)
     revenue = metrics.revenue_per_month(booking_rows, today)
     outlook = metrics.forecast(inquiry_rows, booking_rows, today)
@@ -70,7 +72,9 @@ def dashboard():
         kpis=metrics.kpis(inquiry_rows, booking_rows, today),
         recent=inquiry_rows[:5],
         charts=dashboard_charts(per_month, revenue, outlook),
-        outlook=outlook,
+        outlook=outlook, income_day=selected_day,
+        operations=metrics.dashboard_operations(inquiry_rows, booking_rows, today, selected_day),
+        equipment_needs=inventory.upcoming_needs(today),
     )
 
 
@@ -139,17 +143,61 @@ def dashboard_charts(per_month, revenue, outlook):
 
 # ---- inquiries ----------------------------------------------------------------
 
+@bp.get("/inventory")
+@page_admin_required
+def inventory_page(error=None, status=200):
+    today = metrics.local_today()
+    return admin_page("admin/inventory.html", status, active_tab="Inventory", error=error,
+                      items=db.session.scalars(select(Equipment).order_by(Equipment.name_key)).all(),
+                      bookings=db.session.scalars(select(Booking).where(Booking.status == "Confirmed",
+                                                  Booking.date >= today).order_by(Booking.date)).all(),
+                      needs=inventory.upcoming_needs(today))
+
+
+@bp.post("/inventory/stock")
+@page_admin_required
+def inventory_stock():
+    return handle_form(inventory_page, lambda: inventory.set_stock(request.form), "Stock saved.", "/inventory")
+
+
+@bp.post("/inventory/needs")
+@page_admin_required
+def inventory_need():
+    return handle_form(inventory_page, lambda: inventory.set_need(request.form), "Equipment needs saved.", "/inventory")
+
 @bp.get("/inquiries")
 @page_admin_required
 def inquiry_list():
     return admin_page("admin/inquiries.html", active_tab="Inquiries", items=all_inquiries())
 
 
-def review_page(inquiry_id, form, error=None, status=200):
+def review_page(inquiry_id, form, error=None, status=200, payment_form=None):
     inquiry = db.session.get(Inquiry, inquiry_id) or abort(404)
     return admin_page("admin/inquiry_review.html", status, active_tab="Inquiries",
                       inquiry=inquiry, form=form, statuses=STATUSES, error=error,
+                      payment=payment_form if payment_form is not None else inquiry,
                       updates=inquiries.history(inquiry))
+
+
+@bp.get("/inquiries/<inquiry_id>/program-photo")
+@page_admin_required
+def inquiry_photo(inquiry_id):
+    photo = db.session.scalar(select(Inquiry.program_photo).where(Inquiry.id == inquiry_id))
+    if photo is None:
+        abort(404)
+    return Response(photo, mimetype="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+
+@bp.post("/inquiries/<inquiry_id>/payments")
+@page_admin_required
+def inquiry_payment(inquiry_id):
+    inquiry = db.session.get(Inquiry, inquiry_id) or abort(404)
+    status_form = {"status": inquiry.status, "expectedRevenue": plain_amount(inquiry.budget), "remark": ""}
+    return handle_form(
+        lambda message, status: review_page(inquiry_id, status_form, message, status, request.form),
+        lambda: payments.save(inquiry_id, request.form),
+        "Payment record saved.", f"/inquiries/{inquiry_id}",
+    )
 
 
 @bp.get("/inquiries/<inquiry_id>")
@@ -177,7 +225,8 @@ def inquiry_update(inquiry_id):
 
 def schedule_view(form=None, error=None, status=200):
     month_start = month_from_param(request.args.get("month"), date.today())
-    booking_rows = all_bookings()
+    booking_rows = db.session.scalars(select(Booking).options(selectinload(Booking.inquiry))
+                                      .order_by(Booking.date, Booking.id)).all()
     blocks = db.session.scalars(select(Block).order_by(Block.date)).all()
     counts = {}
     for item in all_inquiries():

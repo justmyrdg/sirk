@@ -1,6 +1,7 @@
 {% extends "admin/layout.html" %}
 {% from "partials/admin_tables.html" import inquiry_table %}
 {% from "partials/chart.html" import chart %}
+{% from "partials/equipment_needs.html" import equipment_table %}
 {% block page_title %}Dashboard{% endblock %}
 {% block content %}
 <div class="admin-heading">
@@ -16,6 +17,76 @@
   <article class="stat-card"><span>Expected revenue</span><strong>{{ kpis.expected_upcoming | peso }}</strong><small>From upcoming confirmed bookings</small></article>
   <article class="stat-card"><span>Completed revenue</span><strong>{{ kpis.actual_completed | peso }}</strong><small>Recorded on completed events</small></article>
 </div>
+
+<section class="panel">
+  <div class="panel-header"><h2>Income by payment date</h2></div>
+  <form class="inline-form" method="get" action="/">
+    <label for="income-date">Date received</label>
+    <input type="date" id="income-date" name="income_date" value="{{ income_day or '' }}" required>
+    <button class="button button-small">Show income</button>
+  </form>
+  {% if income_day %}
+    <p>Payments received on {{ income_day | date_ph }}: <strong>{{ operations.income | peso }}</strong></p>
+    <small>Down payments {{ operations.deposits | peso }} · Final payments {{ operations.finals | peso }}</small>
+    <details><summary>New inquiries on this date ({{ operations.new_inquiries | length }})</summary>
+      {% if operations.new_inquiries %}{{ inquiry_table(operations.new_inquiries) }}{% else %}<p>No inquiries received that day.</p>{% endif %}
+    </details>
+  {% else %}<p>Choose a valid payment date to see its income.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-header"><h2>Upcoming events</h2><a class="button button-quiet button-small" href="/schedule">Full schedule</a></div>
+  {% if operations.upcoming %}
+  <div class="table-scroll"><table><thead><tr><th>Next 30 days</th><th>Company and event</th><th>Venue</th><th>Program flow</th></tr></thead>
+  <tbody>{% for event in operations.upcoming %}
+    <tr><td>{{ event.date | date_ph }}<br>{{ (event.inquiry.event_time | time_ph) if event.inquiry and event.inquiry.event_time else "Time pending" }}</td>
+      <td>{{ (event.inquiry.company if event.inquiry else '') or event.client_name }}<br>{{ event.event_name }}</td>
+      <td>{{ event.venue or "Venue pending" }}</td><td>{% if event.inquiry and event.inquiry.has_program_photo %}
+        <a class="text-link" href="{{ url_for('workspace_pages.inquiry_photo', inquiry_id=event.inquiry_id) }}">View photo</a>
+        {% else %}No photo{% endif %}</td></tr>
+  {% endfor %}</tbody></table></div>
+  {% else %}<p>No confirmed events in the next 30 days.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-header"><h2>Payment deadlines</h2></div>
+  {% if operations.deadlines %}
+  <div class="table-scroll"><table><thead><tr><th>Due date</th><th>Event</th><th>Payment status</th><th>Down payment</th></tr></thead>
+  <tbody>{% for item in operations.deadlines %}<tr>
+    <td>{{ item.payment_due | date_ph }}{% if item.payment_due < today() %} · Overdue{% endif %}</td>
+    <td><a class="text-link" href="/inquiries/{{ item.id }}#payment-record">{{ item.event_name }}</a></td>
+    <td>{{ item.payment_status }}</td><td>{{ item.deposit_amount | peso }}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  {% else %}<p>No outstanding payment deadlines recorded.</p>{% endif %}
+</section>
+
+<div class="chart-grid">
+  <section class="panel"><div class="panel-header"><h2>Corporate event demand</h2></div>
+    {% if operations.demand %}<div class="table-scroll"><table><thead><tr><th>Event type</th><th>Inquiries</th><th>Median guests</th></tr></thead>
+    <tbody>{% for name, count, guests in operations.demand %}<tr><td>{{ name }}</td><td>{{ count }}</td><td>{{ '%g' | format(guests) if guests is not none else '—' }}</td></tr>{% endfor %}</tbody></table></div>
+    <details><summary>Guest counts by event type</summary>
+      <p>{{ operations.planning_complete }} of {{ kpis.total }} inquiries include both a guest count and a budget.</p>
+      <div class="table-scroll"><table><thead><tr><th>Event type</th><th>Under 50</th><th>50–99</th><th>100–199</th><th>200+</th><th>Unknown</th></tr></thead>
+        <tbody>{% for name, bands, unknown in operations.sizes %}<tr><td>{{ name }}</td>{% for count in bands %}<td>{{ count }}</td>{% endfor %}<td>{{ unknown }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% else %}<p>Event demand will appear after the first inquiry.</p>{% endif %}
+  </section>
+  <section class="panel"><div class="panel-header"><h2>Cancellations by event type</h2></div>
+    {% if operations.cancellations %}<div class="table-scroll"><table><thead><tr><th>Event type</th><th>Cancelled bookings</th><th>Rate</th></tr></thead>
+    <tbody>{% for name, cancelled, total in operations.cancellations %}<tr><td>{{ name }}</td><td>{{ cancelled }} of {{ total }}</td><td>{{ (100 * cancelled / total) | round | int }}%</td></tr>{% endfor %}</tbody></table></div>
+    {% else %}<p>No bookings recorded yet.</p>{% endif %}
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-header"><h2>Inquiries awaiting follow-up</h2></div>
+  {% if operations.pending %}{{ inquiry_table(operations.pending) }}{% else %}<p>No inquiries awaiting a decision or reply.</p>{% endif %}
+</section>
+<section class="panel">
+  <div class="panel-header"><h2>Equipment needs</h2><a class="button button-quiet button-small" href="/inventory">Manage inventory</a></div>
+  {{ equipment_table(equipment_needs) }}
+</section>
 
 <div class="chart-grid">
   {% set c = charts.inquiries %}{{ chart("inquiries", "Inquiries received per month", c.summary, c.data, c.empty) }}

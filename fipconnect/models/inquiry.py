@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from sqlalchemy.orm import column_property, deferred
 
 from fipconnect.extensions import db
 from fipconnect.models._types import STATUSES, in_list, money
@@ -19,6 +20,15 @@ class Inquiry(db.Model):
     phone = db.Column(db.String(40), nullable=False)
     event_name = db.Column(db.String(120), nullable=False)
     event_date = db.Column(db.Date, nullable=False)
+    event_time = db.Column(db.Time)
+    program_photo = deferred(db.Column(db.LargeBinary))
+    has_program_photo = column_property(program_photo.expression.is_not(None))
+    payment_due = db.Column(db.Date)
+    deposit_amount = db.Column(db.Numeric(14, 2))
+    deposit_date = db.Column(db.Date, index=True)
+    final_amount = db.Column(db.Numeric(14, 2))
+    final_date = db.Column(db.Date, index=True)
+    payment_revision = db.Column(db.Integer, nullable=False, default=1, server_default="0")
     venue = db.Column(db.String(180), nullable=False, default="")
     guests = db.Column(db.Integer)
     budget = db.Column(db.Numeric(14, 2))
@@ -32,6 +42,16 @@ class Inquiry(db.Model):
         default=lambda: datetime.now(timezone.utc),
     )
 
+    @property
+    def payment_status(self):
+        if self.payment_revision == 0:
+            return "Unrecorded"
+        if self.final_date:
+            return "Fully paid"
+        if self.deposit_date:
+            return "Down payment received"
+        return "Not paid"
+
     def to_dict(self):
         return {
             "id": self.id,
@@ -42,6 +62,7 @@ class Inquiry(db.Model):
             "phone": self.phone,
             "eventName": self.event_name,
             "eventDate": self.event_date.isoformat(),
+            **({"eventTime": self.event_time.strftime("%H:%M")} if self.event_time else {}),
             "venue": self.venue,
             "guests": self.guests,
             "budget": money(self.budget),

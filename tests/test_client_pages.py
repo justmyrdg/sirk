@@ -1,6 +1,7 @@
 import re
 from datetime import date, timedelta
 from decimal import Decimal
+from io import BytesIO
 
 from fipconnect.extensions import db
 from fipconnect.models import Booking, Inquiry, Service
@@ -82,6 +83,16 @@ class ClientPageTests(DatabaseTestCase):
     def test_inquire_form_prefills_date(self):
         html = self.text("/inquire?date=2027-11-16")[1]
         self.assertRegex(html, r'name="eventDate"[^>]*value="2027-11-16"')
+
+    def test_inquiry_rejects_invalid_time_and_unreadable_photo(self):
+        response = self.post_inquiry(eventTime="25:30")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("valid event start time", response.get_data(as_text=True))
+        response = self.post_inquiry(eventTime="09:15", programPhoto=(BytesIO(b"not an image"), "flow.jpg"))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("readable JPG or PNG", response.get_data(as_text=True))
+        with self.app.app_context():
+            self.assertEqual(Inquiry.query.count(), 0)
 
     def test_inquiry_success_redirects_to_thanks_with_code(self):
         response = self.post_inquiry()

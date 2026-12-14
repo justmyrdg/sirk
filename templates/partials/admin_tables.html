@@ -10,9 +10,9 @@
   {% for item in items %}
     <tr>
       <td><strong>{{ item.company or item.name }}</strong><br>{% if item.company %}{{ item.name }} · {% endif %}{{ item.event_name }} · {{ item.email }}</td>
-      <td>{{ item.event_date | date_ph }}</td>
+      <td>{{ item.event_date | date_ph }}{% if item.event_time %}<br>{{ item.event_time | time_ph }}{% endif %}</td>
       <td>{{ item.service or "—" }}</td>
-      <td>{{ pill(item.status) }}</td>
+      <td>{{ pill(item.status) }}<br>{{ item.payment_status }}{% if item.deposit_amount %}<br>Down payment {{ item.deposit_amount | peso }}{% endif %}{% if item.payment_due and not item.final_date %}<br>Due {{ item.payment_due | date_ph }}{% endif %}</td>
       <td><div class="table-actions"><a class="button button-quiet button-small" href="/inquiries/{{ item.id }}">Review</a></div></td>
     </tr>
   {% endfor %}
@@ -30,7 +30,7 @@
     <tr>
       <td><strong>{{ item.event_name }}</strong></td>
       <td>{{ item.client_name }}</td>
-      <td>{{ item.date | date_ph }}</td>
+      <td>{{ item.date | date_ph }}{% if item.inquiry and item.inquiry.event_time %}<br>{{ item.inquiry.event_time | time_ph }}{% endif %}</td>
       <td>{{ item.venue or "—" }}</td>
       <td>{{ item.expected_revenue | peso }}</td>
       <td>{{ item.actual_revenue | peso }}</td>

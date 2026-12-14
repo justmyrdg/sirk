@@ -155,12 +155,14 @@ class ImportTests(DatabaseTestCase):
 
     def test_import_aborts_whole_file_on_bad_record(self):
         data = export_file(inquiries=[inquiry_record("inq-bad", "FIP-CCCCCCCC", status="Bogus")], bookings=[])
+        with self.app.app_context():
+            original_services = {service.id for service in Service.query.all()}
         with self.assertRaises(ImportRefused) as refused:
             self.run_import(data)
         self.assertIn("inq-bad", str(refused.exception))
         with self.app.app_context():
             self.assertEqual(Admin.query.count(), 0)
-            self.assertEqual(Service.query.count(), 3)
+            self.assertEqual({service.id for service in Service.query.all()}, original_services)
 
     def test_cli_reports_counts(self):
         path = self.write(export_file())

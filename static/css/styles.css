@@ -231,6 +231,8 @@ a.calendar-day { text-decoration: none; }
 .stat-card small { display: block; margin-top: 5px; color: var(--muted); font-size: 10px; }
 .panel { padding: 22px; border: 1px solid var(--line); border-radius: 12px; background: white; box-shadow: 0 5px 18px rgb(24 51 94 / 4%); }
 .panel + .panel { margin-top: 15px; }
+.panel + .chart-grid { margin-top: 15px; }
+.chart-grid > .panel { min-width: 0; margin-top: 0; }
 .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .panel-header h2 { margin: 0; font-size: 15px; }
 .table-scroll { overflow-x: auto; }
