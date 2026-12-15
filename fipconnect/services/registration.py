@@ -4,7 +4,6 @@ proved with a 6-digit code each, before the ID + face step creates the admin."""
 import hashlib
 import hmac
 import secrets
-import urllib.error
 from datetime import datetime, timedelta, timezone
 
 from flask import current_app
@@ -58,16 +57,20 @@ def _matches(code, stored_hash):
     return hmac.compare_digest(_hash(code), stored_hash)
 
 
-def _send_codes(pending):
-    """Make and send fresh codes; raises RegistrationError if either can't be sent."""
-    email_code, sms_code = _new_code(), _new_code()
+def _try_send_code(channel, send, recipient, code):
     try:
-        sent = (notifications.send_code_email(pending.email, email_code)
-                and notifications.send_code_sms(pending.phone, sms_code))
-    except (urllib.error.URLError, OSError, ValueError):
-        current_app.logger.exception("Unable to send a registration code.")
-        sent = False
-    if not sent:
+        return send(recipient, code)
+    except Exception:
+        current_app.logger.exception("Unable to send the %s registration code.", channel)
+        return False
+
+
+def _send_codes(pending):
+    """Attempt both deliveries before activating a fresh pair of codes."""
+    email_code, sms_code = _new_code(), _new_code()
+    email_sent = _try_send_code("email", notifications.send_code_email, pending.email, email_code)
+    sms_sent = _try_send_code("SMS", notifications.send_code_sms, pending.phone, sms_code)
+    if not (email_sent and sms_sent):
         raise RegistrationError(SEND_FAILED)
     pending.email_code_hash = _hash(email_code)
     pending.sms_code_hash = _hash(sms_code)

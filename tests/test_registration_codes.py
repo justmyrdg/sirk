@@ -19,20 +19,23 @@ T0 = datetime(2026, 11, 29, 9, 0, tzinfo=timezone.utc)
 class CodeSender:
     """Patches both code senders and remembers the last codes sent."""
 
-    def __init__(self, email_ok=True, sms_ok=True, sms_error=None):
+    def __init__(self, email_ok=True, sms_ok=True, sms_error=None, email_error=None):
         self.email_ok, self.sms_ok, self.sms_error = email_ok, sms_ok, sms_error
+        self.email_error = email_error
         self.email_code = self.sms_code = None
         self.sends = 0
 
     def email(self, email, code):
         self.email_code = code
         self.sends += 1
+        if self.email_error:
+            raise self.email_error
         return self.email_ok
 
     def sms(self, phone, code):
+        self.sms_code = code
         if self.sms_error:
             raise self.sms_error
-        self.sms_code = code
         return self.sms_ok
 
     def __enter__(self):
@@ -103,10 +106,18 @@ class RegistrationCodeTests(DatabaseTestCase):
         self.assertEqual(self.rows(), 0)
 
     def test_start_send_failure_leaves_nothing(self):
-        for sender in (CodeSender(sms_ok=False), CodeSender(sms_error=urllib.error.URLError("down"))):
-            with self.subTest():
+        failures = (
+            {"email_ok": False}, {"email_error": ConnectionRefusedError()},
+            {"sms_ok": False}, {"sms_error": urllib.error.URLError("down")},
+            {"email_ok": False, "sms_ok": False},
+        )
+        for failure in failures:
+            with self.subTest(failure=failure):
+                sender = CodeSender(**failure)
                 with self.assertRaises(registration.RegistrationError) as caught:
                     self.start(sender)
+                self.assertIsNotNone(sender.email_code)
+                self.assertIsNotNone(sender.sms_code)
                 self.assertEqual(str(caught.exception), "Couldn't send the code. Try again.")
                 self.assertEqual(self.rows(), 0)
 
